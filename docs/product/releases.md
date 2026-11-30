@@ -3,11 +3,12 @@
 The current line is 2.3: Android moves onto Kotlin Multiplatform with the
 Material 3 Expressive look (a 2.2 install upgrades in place), and iOS 2.3 is
 the first iOS client, native SwiftUI screens over the shared Kotlin code
-(decisions 0023, 0031, 0035): minimum iOS 26.1, marketing version 2.3.0,
+(decisions 0023, 0031, 0035): minimum iOS 26.1, marketing version 2.3.4,
 bundle ID `dev.alllexey.itmowidgets`. Development happens on `master`; the
-latest release is `2.3.0` (version code 20300); released versions are the `v*`
+latest release is `2.3.4` (version code 20304); released versions are the `v*`
 tags and GitHub releases, the history is in [CHANGELOG](../../CHANGELOG.md),
-the steps of a release are in [release](../release.md).
+the steps of a release are in [release](../release.md). `2.3.1`-`2.3.3`
+(20301-20303) were TestFlight builds only, with no tag and no Android release.
 
 Achievements, messaging, posts, followers and free-window discovery are out of
 scope. Do not add them opportunistically.
@@ -41,9 +42,9 @@ either updates the other:
   permission or foreground service in the merged release manifests, `targetSdk`
   36, 16 KB aligned native libraries, no GitHub update link in the `play`
   bundle.
-- `release/2.2` starts at the `v2.2` tag and carries only 2.2.x fixes and Play
-  uploads while 2.3 is in development; its version codes continue 7, 8, ... below
-  100, and every fix is ported to `master` by hand (the ledger is kept locally).
+- The 2.2 line is closed: the `release/2.2` branch never left the `v2.2` tag
+  (version code 6) and was deleted on 2026-11-30; the tag stays. Version codes
+  below 100 belong to 2.2 and older.
 - From 2.3 the version code is `major*10000 + minor*100 + patch`: 2.3.0 = 20300,
   `2.3.0-beta.N` = 20290 + N with N <= 9, development builds 20290, or the last
   beta's code once a beta is tagged. 2.3 betas are published as regular GitHub
@@ -69,6 +70,7 @@ minimum Backend it needs.
 
 | Client | Backend client | Backend | MyItmoApi |
 |---|---|---|---|
+| 2.3.4, Android and iOS | Core 2.0, built in | 1.20.0 (pairing protocol 2 and verified clients, moderation outcome notices, sheets from Google Drive, the flows of a link) | `dev.alllexey:my-itmo-api` 2.x, the version in `gradle/libs.versions.toml` |
 | 2.3.0, Android and iOS | Core 2.0, built in (`:shared:backend-client`, decision 0026) | 1.8.0 (`platform` parameter, alert pushes, account deletion); new request fields are optional | `dev.alllexey:my-itmo-api` 2.x, the version in `gradle/libs.versions.toml` |
 | 2.2 | Core 1.7.0 (Maven Central) | 1.7.0 or later | 1.8.2 |
 | 2.1, 2.1.1 | Core 1.2.0 | 1.2.0 or later | 1.8.1 |

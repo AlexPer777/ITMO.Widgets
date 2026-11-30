@@ -6,6 +6,31 @@ publication or deployment.
 
 ## Unreleased
 
+- Person profile: a long press on a contact copies the value the row shows, on Android at once (with a haptic; the
+  system or a toast confirms it) and on iOS through a `Скопировать` menu; a tap still opens its destination. Plain
+  text contacts (Skype, unknown shapes) can be copied too. Kit: `ListRow` takes `onLongClick` and `onLongClickLabel`.
+- The 2.2 line is closed: the `release/2.2` branch, which never left the `v2.2` tag, is deleted, and
+  `scripts/ship-check.sh` checks that the head installs over the tag instead of the branch.
+- Release tooling: `scripts/check-play-policy.sh` checks every `github` release APK that is there, the universal one
+  or the per-ABI ones, and `docs/release.md` runs it with `SKIP_BUILD=1` after the release builds. Without that the
+  script built the universal APK itself and replaced the per-ABI APKs of the release.
+
+## 2.3.4 — 2026-11-29
+
+- Sheet scores: the total's step no longer moves when a total is chosen. `Откуда брать итог` lists every total in its
+  own place with a mark on the chosen one (a radio button on Android, a check on iOS); a tap moves the mark and the
+  number in `Ваш итог`, whose card is now the same height for every total. Before, the chosen total left `Другой итог`
+  for the block on top, the previous one fell back into the list and the block changed its height. The AI has one
+  washed card `Формула ИИ` that is always first: `Посчитать с ИИ` while there is no rule, then the rule as a total to
+  choose with `Итог преподавателя`, `Как считает` and `Пересчитать`; it was a card, a plain row or the block on top
+  depending on the state. `Пересчитать` keeps a total chosen by hand, a picked column stays in the list when another
+  one is picked, the same sum finished again is the saved total, and `Проверьте: …` stands on the automatic total's
+  row. `ItmoCard` has `wash` for a 12 % wash of its tone.
+- Texts about a person take the form of their gender, on Android and iOS: «Мария приняла вашу заявку» in the
+  friendship notification, «записана» for a friend on a sport lesson, «а вы — её» in the question before removing a
+  friend. The gender is the one Backend already returns in `UserData` (from ITMO.ID); a person without it keeps the
+  masculine form. On iOS the notification service rewrites the body of a woman's acceptance, since Backend's alert
+  is masculine. The demo students have a gender.
 - iOS tests: `scripts/ios/test.sh` builds a `custom` build whatever `Signing.local.xcconfig` sets, so the about page's
   version row (`2.3.3 (1) · своя сборка`) is the same in a worktree, in CI and in the owner's checkout. Its snapshot
   was recorded as an official build since 2.3.1 and failed everywhere else, on `master` too.

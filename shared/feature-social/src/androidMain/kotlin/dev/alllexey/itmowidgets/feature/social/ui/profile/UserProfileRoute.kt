@@ -29,7 +29,6 @@ import dev.alllexey.itmowidgets.shared.compose.strings.common_cancel
 import dev.alllexey.itmowidgets.shared.compose.strings.common_partial_load_error
 import dev.alllexey.itmowidgets.shared.compose.strings.common_retry
 import dev.alllexey.itmowidgets.shared.compose.strings.friends_action_failed
-import dev.alllexey.itmowidgets.shared.compose.strings.friends_remove_confirm_message
 import dev.alllexey.itmowidgets.shared.compose.strings.friends_remove_confirm_title
 import dev.alllexey.itmowidgets.shared.compose.strings.teacher_review_delete
 import dev.alllexey.itmowidgets.shared.compose.strings.teacher_review_delete_confirm
@@ -64,6 +63,8 @@ class UserProfileExits(
     val onSource: (url: String) -> Unit = {},
     /** A contact's `mailto:`, `tel:` or https destination. */
     val onContact: (url: String) -> Unit = {},
+    /** A long press on a contact: its shown value goes to the clipboard. */
+    val onCopyContact: (value: String) -> Unit = {},
 )
 
 /**
@@ -99,7 +100,7 @@ fun UserProfileRoute(exits: UserProfileExits, viewModel: UserProfileViewModel = 
                         )
                         if (result == SnackbarResult.ActionPerformed) viewModel.refresh(RefreshMode.Force)
                     }
-                    is UserProfileEvent.ConfirmRemove -> pendingRemoval = event.name
+                    is UserProfileEvent.ConfirmRemove -> pendingRemoval = event.message
                     UserProfileEvent.ConfirmDeleteReview -> pendingReviewDeletion = true
                 }
             }
@@ -129,6 +130,7 @@ fun UserProfileRoute(exits: UserProfileExits, viewModel: UserProfileViewModel = 
         onSport = { withPage(exits.onSport) },
         onToggleSummary = viewModel::toggleSummaryScales,
         onContact = exits.onContact,
+        onCopyContact = exits.onCopyContact,
         review = TeacherReviewActions(
             onVote = viewModel::vote,
             onReport = { id -> withPage { exits.onReport(it, id) } },
@@ -145,7 +147,7 @@ fun UserProfileRoute(exits: UserProfileExits, viewModel: UserProfileViewModel = 
         snackbarHostState = snackbars,
     )
 
-    pendingRemoval?.let { name ->
+    pendingRemoval?.let { message ->
         ConfirmDialog(
             title = stringResource(Res.string.friends_remove_confirm_title),
             confirmLabel = stringResource(Res.string.user_action_remove),
@@ -155,7 +157,7 @@ fun UserProfileRoute(exits: UserProfileExits, viewModel: UserProfileViewModel = 
                 viewModel.removeFriend()
             },
             onDismiss = { pendingRemoval = null },
-            text = stringResource(Res.string.friends_remove_confirm_message, name.asString()),
+            text = message.asString(),
         )
     }
     if (pendingReviewDeletion) {
