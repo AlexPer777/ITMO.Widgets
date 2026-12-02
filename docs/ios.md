@@ -307,7 +307,7 @@ placeholder state (`AppGroupSnapshot`, `SnapshotReaderTests`).
 | cards-widget-v1.json | `TurnCardsPageIntent` in the widget extension | cards widget |
 | schedule-timeline-v2.json | `ScheduleTimelineWriter` (`:shared:feature-schedule`) on the session, widget options, foreground, cached schedule and after a booking | next-lesson, day, classic list and cards widgets |
 | sport-widget-v1.json | `SportWidgetWriter` (`:shared:feature-sport`) on the session and widget theme, after a booking and as the `sport-widget` refresh step | sport widget |
-| `locks/<name>.lock` | `FileCrossProcessLock` (`flock`), held only around the guarded call | app, notification service |
+| `locks/<name>.lock` | `FileCrossProcessLock` (`flock`), held only around the guarded call and, in the app, only under a background task | app, notification service |
 | `sport-results/<lesson>-<millis>.json` | `SportResultInbox` in the notification service, one per booked or refused queue lesson, moved in place whole | `AppGroupSportResultInbox` (`:shared:feature-sport`), which moves each into the bell's `SportResultLog` and deletes it |
 
 Keychain (`KeychainSecureStore`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, never synchronised or restored
@@ -315,6 +315,15 @@ from a backup on another device): `myitmo_tokens` (app and
 notification service; refreshed inside the `myitmo-refresh` lock), `bars_tokens.enc` and `itmo_id_cookies` (app);
 `wifi_credentials.enc`, which earlier builds kept, is deleted on the Wi-Fi sheet's first read and on sign-out.
 Sign-out clears the Keychain items, the App Group files (keeping `locks` and system metadata) and WebKit's data.
+
+iOS kills a process that is suspended while it holds a `flock` on an App Group file (termination `0xdead10cc`), and
+a token refresh waits for the network with `locks/myitmo-refresh.lock` taken. So in the app `FileCrossProcessLock`
+takes and releases the file inside a `SuspensionGuard` (`ExpiringSuspensionGuard` over `UiBackgroundTime`, a UIKit
+background task, wired in `IosCoreModule`): the app is not suspended while the file is locked, also when the system
+launched it in the background, and when the background time runs out the guarded call is cancelled, the file is
+unlocked and only then the task is ended. The stopped call fails with `ProcessSuspendingException`, an `IOException`,
+so a refresh is tried again later and the session is not dropped. The notification service takes the same file with
+its own Swift `FileLock` for the length of one push.
 
 ## Widgets
 
@@ -330,7 +339,12 @@ The widget extension reads App Group files on each timeline request and makes no
   ones leave first) and the end. All three read schedule-timeline-v2.json in `Extensions/Widgets/Schedule/`: Swift picks the entry
   whose `validFrom` has passed and, inside it, the last `nowTicks` minute; countdowns are the system's live text on
   `until` (`WidgetCountdown`) and the lesson's progress is drawn at each entry's date (`WidgetLessonProgress`), so
-  Swift computes no time.
+  Swift computes no time. On a Mac (the iPhone app from TestFlight or the App Store, `isiOSAppOnMac`) the ticks are
+  thinned to one per half hour (`ScheduleWidgetTimeline.macTickSpacing`): macOS archives every entry of a timeline
+  at once inside the extension, and a tick every five minutes (about 140 drawings per widget) took more processor
+  time than it allows, so the schedule widgets stayed on the system placeholder. The entry at the moment of the
+  request is exact and every switch of a lesson stays; between them the now line and the progress move in half-hour
+  steps there, while the countdown stays live.
 - Cards widget (`CardsWidget`, kind `.widget.cards`, medium and large): Android's `Карточки` on the same timeline.
   Its pages are `cardsPages` (the day widget's day, then the snapshot's `week`); the cards that fit in the size the
   widget gets (`CardsLayout.fit`, Android's rule) and the row folding the rest; the current lesson's wavy progress
@@ -392,6 +406,14 @@ calendar sync), keeps Android's periods in
   it ignores the types switched off in the app (`disabledPushes`) until `honorsDisabledPushes` comes with the
   filtering entitlement (a sport push would still book first); shows friendship pushes as Backend sent them, but a woman's acceptance of a request, whose body it rewrites in the feminine form (`notification_friend_accepted_female`, by the actor's `gender` in the payload; Backend's alert is masculine); books sport pushes through `SportPushBooker` on MyITMO and reports
   the outcome to Backend with the app's `X-App-Version` and `X-Client` (the install id from session-v1.json).
+- Attempt reports. A sport push's `attempt` key (read by name, like `recipient_isu`) makes the extension send one
+  attempt report per lesson ([notifications](features/notifications.md#attempt-reports)): `receivedAt` is when
+  `didReceive` ran, `priority` and `originalPriority` are left out (APNs has no FCM priority), the reason of a failed
+  sign-up comes from `SportSignAnswer` (`URLError.timedOut` is `timeout`, another transport failure `network`, HTTP 401
+  `auth`, any other answer without a decision `myitmo_error`). It goes out concurrently with the settle call, or alone,
+  and is dropped when it fails, when no ITMO.ID token can be had or when the extension's time runs out: nothing is
+  left for the app, so a phone offline during the push reports nothing (Android queues it). Tests replay the Kotlin
+  golden `report` lines of `push.txt`.
   `MyItmoAccess` refreshes the token under the `myitmo-refresh` lock. Tests replay the Kotlin
   golden fixtures (`NotificationServiceTests`), since `simctl push` never runs an extension.
 

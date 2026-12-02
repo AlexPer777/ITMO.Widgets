@@ -6,6 +6,41 @@ publication or deployment.
 
 ## Unreleased
 
+- Account deletion in the app (App Store 5.1.1(v)): `Удалить аккаунт ITMO.Widgets` opens a screen with what is
+  deleted and what stays, a fresh ITMO.ID sign-in of the same account confirms it, then `DELETE /api/users/me` with
+  that sign-in's token, the opt-in off and the ordinary sign-out; the site page stays for requests without the app.
+
+## 2.3.6 — 2026-12-02
+
+- Sport queue pushes: the phone tells Backend what became of each pushed attempt (`POST /api/sport/attempts/report`:
+  booked, refused, full, failed with `network`, `timeout`, `auth` or `myitmo_error`, skipped as `lesson_ended` or
+  `malformed`, with the receive, start and finish times and, on Android, the FCM priorities), so a push that never
+  arrived can be told from one that could not book. Android queues each report as its own network-bound work outside
+  the push chain (kept two days, at most 50); the iOS notification service sends it best effort and drops it when it
+  fails. Diagnostics only: booking is unchanged. The consent list now names the attempt results.
+- Android: the work that handles a push (a sport booking, a friendship event, every type) is expedited from
+  Android 12 (API 31), so it starts at once and finishes on an idle phone at night. As ordinary work it ran in Doze
+  only for the few seconds a high-priority push allows and was then stopped until the phone woke up: 42 auto-sign
+  entries used all ten night pushes without booking. Out of expedited quota the push still runs as ordinary work;
+  below API 31 nothing changes (no foreground service). The work's input also keeps the time the push arrived.
+- Self-hosted agents are open to every user (alllexey-dev/itmo-widgets-backend#84): the README no longer calls itmo-widgets-agent a
+  closed beta, and the pairing error for a 403 says «Сервер сейчас не подключает такие устройства» instead of
+  «Такие устройства пока недоступны для вашего аккаунта», since Backend no longer gates agents per account. The
+  error stays for a client kind switched off on the server or a suspended client app.
+- Copy: 21 strings no longer join two sentences with a dash (sport queue sheets, new-device notifications, sign-in,
+  the unsupported-version screen, a few hints); the dormitory texts name the site `My ITMO` instead of `my.itmo`.
+- iOS on a Mac: the schedule widgets (day, cards, next lesson, the classic list) no longer stay on the grey system
+  placeholder. macOS draws and archives every entry of a widget timeline at once, and the timeline's tick every five
+  minutes (about 140 entries per widget) took more processor time than the extension is allowed (16 s of 20, four
+  `cpu_resource` reports on 2.3.3 and 2.3.4). On a Mac one tick per half hour is kept: the now line and the lesson
+  progress move in half-hour steps there, the countdown stays live, and an iPhone and an iPad keep every tick.
+- iOS: the app is no longer killed in the background with `0xdead10cc` (TestFlight crash reports of 2.3.0-2.3.3:
+  launched by the system after the phone was switched on, or left overnight, and killed while a token refresh
+  waited for the network). iOS kills a process that is suspended with a lock on an App Group file, and
+  `locks/myitmo-refresh.lock` was held across the refresh request with nothing keeping the app awake. The file lock
+  is now taken inside a UIKit background task (`SuspensionGuard`, `ExpiringSuspensionGuard`, `UiBackgroundTime`): the
+  app stays awake while the file is locked, and when that time runs out the refresh is cancelled and the lock
+  released before the app is suspended; the refresh then fails like a network error and is tried again later.
 - Person profile: a long press on a contact copies the value the row shows, on Android at once (with a haptic; the
   system or a toast confirms it) and on iOS through a `Скопировать` menu; a tap still opens its destination. Plain
   text contacts (Skype, unknown shapes) can be copied too. Kit: `ListRow` takes `onLongClick` and `onLongClickLabel`.
