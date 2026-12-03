@@ -6,9 +6,26 @@ publication or deployment.
 
 ## Unreleased
 
+- iOS: `Удалить аккаунт ITMO.Widgets` opens the deletion screen. The route had its SwiftUI screen but no feature
+  in `IosRoutes`, so the router treated it as a key without an iOS screen and the tap did nothing; this is how
+  2.3.7 (20307) was built. `RouterTests` caught it on `master`, where the run was already red.
+- A new app icon on Android and iOS: the old shapes put on a grid, a dot, two arcs and a circle, in My ITMO's
+  colours. The sign-in screen draws it on its tile without the white disc, lighter in the dark theme. Android: the
+  launcher icon has a monochrome layer, so it follows the wallpaper's colours where the launcher offers themed
+  icons (Android 13+).
+- Android: the app no longer crashes on launch when a connected client's ITMO sign-in ends within 7 days or is
+  closed. The reminder notification resolved its texts through Android resources, and `strings_connections.xml` was
+  not exported to them (`No exported string "connection_reminder_closed"`), on every launch since 2.3.0. The file
+  is exported now, and `NotificationStringsTest` fails when a file that builds a notification uses a key Android
+  cannot resolve. iOS was not affected.
 - Account deletion in the app (App Store 5.1.1(v)): `Удалить аккаунт ITMO.Widgets` opens a screen with what is
   deleted and what stays, a fresh ITMO.ID sign-in of the same account confirms it, then `DELETE /api/users/me` with
   that sign-in's token, the opt-in off and the ordinary sign-out; the site page stays for requests without the app.
+- iOS widgets outside full colour: on a Mac desktop behind another window (vibrant) and on the tinted and clear Home
+  Screen (accented) the system keeps only each pixel's strength, so the current lesson card, the cards arrow, the day
+  widget's now chip and the sport row became solid light plates that hid their text. The widgets now draw white at a
+  few opacities there: text opaque, cards and buttons as faint washes, the current lesson a stronger one; full colour
+  is unchanged. Snapshot tests draw each widget in both modes with the alpha treatment.
 
 ## 2.3.6 — 2026-12-02
 
