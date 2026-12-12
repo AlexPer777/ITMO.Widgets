@@ -163,7 +163,7 @@ app's own screens keep the system's colours (`PlatformCapabilities.appColors` is
 sample as a widget, the one thing the colours reach, from `AppearanceColors` (the widgets' scheme, without Compose),
 and offers no black background ([settings](settings.md#ios-1)). Its `Тема` reaches the app through `ShellView`, which
 follows `AppearancePreferences.observeTheme()` and sets `preferredColorScheme` on the root, so sheets and alerts take
-it too; the widgets keep the system's.
+it too. The widget previews in settings inherit that appearance.
 
 ## Connected clients
 
@@ -198,7 +198,11 @@ The catalog is the Android resource files ([ADR 0028](adr/0028-strings-and-icons
   ([ADR 0035](adr/0035-ios-without-compose.md)); Kotlin/Native tests use `KeyTextResolver`, which gives keys.
 - Swift uses generated symbols: `Text(.StringsCommon.scheduleLessonCount(5))`; App Intents take a key literal.
 - Icons: `iosApp/Shared/Symbols/AppSymbol.swift` is generated from `docs/design/icons.tsv` and names an SF Symbol per
-  row; `custom.*` names are symbol images in `Brands.xcassets`.
+  row; `custom.*` names are symbol images in `Brands.xcassets`. A symbol image made from a 24 dp Android drawable
+  maps that box to 120 units of the 100 pt template (5 units per dp, the box centred on the cap height's middle,
+  the margins at its sides): the 20 dp live area is then as large as SF's circle (99.5 units), so the mark is as
+  large beside SF Symbols as its drawable is beside Material Symbols. The GitHub mark, which fills the whole box,
+  keeps 84 units.
 - `scripts/ios/check-sources.sh` fails on Cyrillic in Swift, on App Group or team ID literals, and on stale tables.
 
 ## Design system
@@ -223,7 +227,13 @@ which iOS never draws; M3 Expressive stays Android's only.
   `ItmoListGroup` with `ItmoRow`, `ItmoIconTile` and `ItmoGroupNote`; `ItmoStatusPill` over `ItmoPill`, `ItmoAvatar`,
   `ItmoFlow`; `ItmoSegmentedChoice` (the native segmented picker) for two to four options and in-screen tabs. One
   prominent button per area (`ItmoProminentButton`, `.glassProminent` in the primary role; `.controlSize(.small)` next
-  to a hero's big text), others `.glass` or `.bordered`.
+  to a hero's big text), others `.glass` or `.bordered`. The person card alone is denser
+  (`ItmoCompactActions.swift`): `ItmoCompactButtonStyle` (a 36 pt glass capsule in a full touch target),
+  `ItmoCompactButtonRow` (halves, stacked when a label does not fit) and `ItmoIconTileButton` (an icon link).
+- Rows with actions, on Профиль only (`ItmoRowActions.swift`): `ItmoActionsRow` is a row with its own target and
+  a slot of `ItmoRowIconButton`s (a 36 pt circle in a full touch target) or an `ItmoRowButton` at its end, which
+  move under the title when it does not fit on one line beside them; `ItmoStatusRow` does the same with a row's
+  trailing state ([design.md](design.md#the-m3-expressive-kit)).
 - Tones (`ItmoTone`: `neutral`, `primary`, `tertiary`, `ok`, `warn`, `bad`) colour cards, pills and tiles from the
   shared roles.
 - Lessons: `ItmoLesson` is what a lesson says, resolved by the caller; a day's list is `ItmoLessonTimeline` (rail,
@@ -329,6 +339,10 @@ its own Swift `FileLock` for the length of one push.
 
 The widget extension reads App Group files on each timeline request and makes no network call.
 
+- `ShellView` saves the widget mode with `WidgetThemeMode` in the App Group and requests a WidgetKit reload after
+  a change. The mode comes from `Тема` while `Виджеты в цвет темы` is on and is `Системная` when it is off.
+  The Home Screen timelines and WidgetKit's picker read that mode for their full-colour views.
+  A missing or unreadable file means `Системная`, and the device preference survives sign-out.
 - QR widget (`Extensions/Widgets/Qr/`): signed out, spoiler, revealed and expired states; the spoiler is a
   `Button(intent: RevealQrIntent())` that shows the code for 30 s. Options come from qr-pass-v1.json.
 - Next-lesson widget (`NextLessonWidget`, kind `.widget.single-lesson`): small, medium (two more lessons on the

@@ -5,7 +5,8 @@ import UIKit
 /// The schedule tab's root (docs/features/schedule.md) over the shared `ScheduleFeedViewModel`: the root header
 /// (the month with the month sheet behind it, "today" off the current week, the friend picker), the week strip
 /// and the feed. The picker and the month sheet answer through the router (`open(_:onResult:)`); each `today` entry
-/// route (the widget, the quick action, the App Shortcut) puts the own schedule back on today.
+/// route (the widget, the quick action, the App Shortcut) puts the own schedule back on today, and Today's "tomorrow"
+/// row (`TabRequest.ScheduleDay`) on its day, also when this root appears only after the request.
 struct ScheduleScreen: View {
     let router: AppRouter
     @State private var model = ObservableViewModel(state: \.uiState) { store in
@@ -19,6 +20,10 @@ struct ScheduleScreen: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("shell.root.schedule")
             .onChange(of: router.todayRequest) { model.viewModel.openToday() }
+            .onChange(of: router.hasRequest(of: .schedule), initial: true) { _, waiting in
+                guard waiting, let day = router.consumeRequest(of: .schedule) as? TabRequestScheduleDay else { return }
+                ScheduleIosParametersKt.openScheduleDay(viewModel: model.viewModel, isoDate: day.date)
+            }
     }
 
     private var host: FeedViewHost {
@@ -283,9 +288,15 @@ struct ScheduleWeekPager: View {
                     ItmoWeekStrip(
                         days: week.days.map {
                             ItmoWeekDay(
-                                id: "\($0.date)", weekday: $0.weekday, number: $0.number, lessons: Int($0.lessons),
-                                changed: $0.changed, today: $0.today, past: $0.past,
-                                selected: "\($0.date)" == "\(state.selected)", label: "\($0.weekday) \($0.number)"
+                                id: "\($0.date)", weekday: $0.weekday, number: $0.number,
+                                today: $0.today, past: $0.past,
+                                selected: "\($0.date)" == "\(state.selected)", label: "\($0.weekday) \($0.number)",
+                                dots: $0.dots.map { dot in
+                                    ItmoWeekDot(
+                                        type: dot.typeId.map { ItmoLessonType(typeId: Int($0.int32Value)) },
+                                        changed: dot.changed
+                                    )
+                                }
                             )
                         },
                         tap: { actions.day(week.days[$0].date) }

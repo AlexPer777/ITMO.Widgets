@@ -69,7 +69,7 @@ plus the current week once. At most 17 requests, all in parallel. Keeps `flowTyp
 
 ## What a teacher gives now
 
-`core/schedule/TeacherNowGateway.lessonOf(teacherIsu)` is the data of the person card's «Сейчас ведёт». It asks My
+`core/schedule/TeacherNowGateway.lessonOf(teacherIsu)` is the data of the person card's first fact, `Сейчас: ауд. 1506, до 13:10`. It asks My
 ITMO's teacher timetable (`ScheduleApi.getTeacherSchedule`, `/api/schedule/teacher/{isu}`) for today on every call;
 the caller decides how often. The lesson running at academic now, else the next one today, else null; room bookings
 (`flowTypeId` 5) are left out and lessons with the same time, subject and place for several groups merge into one.
@@ -103,6 +103,9 @@ Demo answers from the demo week.
   shows that day. Pages and settled callbacks identify a week by its Monday, never by a mutable index. Only a settled
   user gesture selects a week; programmatic synchronization and prepending pages do not. A new date jump wins over a
   stale settled callback; a later user gesture takes over from the old jump.
+  Each day shows up to five dots for lessons that are taking place, in start-time order, using the timeline's
+  lesson type colours. Each changed lesson has an outline. If only cancelled or hidden lessons changed,
+  the last dot becomes a solid warning instead (a single warning on an otherwise empty day).
 - The view reports the day at its top and its ends: the window grows by two weeks there. A jump (a strip day, the
   month sheet, `Сегодня`, the `today` link) brings the day's weeks in and scrolls there once (`FeedJump`). A free
   Sunday lands on its `Выходные` row. Each direction has at most one expansion in flight; identical range requests

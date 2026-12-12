@@ -45,7 +45,10 @@ Rules the mapper relies on:
 - Odd recordbook semesters map to autumn, even to spring; year and season label must match and only a
   unique match is accepted. Ambiguity or an unknown label is its own state.
 - `core/sport/SportScoreRepository` returns the summary (same implementation as `Мой спорт`).
-- The grade badge and the passed count come only from the official `rate`, never from sport.
+- A recorded result takes priority. While the result is pending, 100 credited sport points count as a pass
+  in the session summary and the row says `Условия зачёта выполнены`. The 40-point bonus cap means at least
+  60 points come from attendance, as required by [Kronbars](https://kronbars.itmo.ru/students).
+  Sport points do not become an official grade or enter the session average.
 - `isSportBehind`: points below 100 and the sport period is over or ends within 28 days. Only
   `/api/sport/semesters/current` carries `date_end`; when it fails no alarm is raised.
 - Debug score overrides apply to the current sport period only and are disabled in release.
@@ -69,8 +72,8 @@ programme, newest first), and the body.
   (or orange for sport points).
 - A row's number and its quiet source: [which number is shown](#which-number-is-shown). A final result is a pill
   (`4C`, `Зачёт`, `2FX`, `Неявка`); a missing number is a dash, never 0.
-- Физкультура shows the sport total in a small ring (visits and bonus) and opens the Спорт tab; its official result
-  still comes only from `rate`.
+- Физкультура shows the sport total in a small ring and opens the Спорт tab. The ring shows visits and bonus below
+  100 credited points and turns solid green at 100 or more, as in Спорт. The official result comes from `rate`.
 - A tap on a source opens `Откуда баллы` (`RecordbookSources`): BARS, My ITMO and the teacher's sheet side by side,
   the shown one first and marked, why that one, and `Открыть предмет`.
 - New-mark dot: `RecordbookTestTags.NEW_MARK` ([mark tracking](marks-tracking.md#in-the-recordbook)).
@@ -98,7 +101,8 @@ shown one won, or that no source has points yet.
 
 BARS is optional. `BarsPreferenceRepository` says whether it is connected in the recordbook (key `recordbook_bars`,
 off by default, cleared on sign-out) and whether its offer was hidden (`recordbook_bars_offer_hidden`). BARS
-overlays score, grade, attempt and control tree; periods, identities, teachers, PE and sport stay My ITMO.
+overlays score, grade, attempt and control tree. Periods, identities, teachers and sport stay My ITMO.
+A physical education result already recorded in My ITMO takes priority over a matching BARS journal.
 
 - Not connected: the list is complete from My ITMO and one quiet line under it, `Контрольные и минимумы из БАРС`,
   offers `Подключить` (the BARS sign-in) and a cross that hides it. A completed sign-in connects BARS and loads again.

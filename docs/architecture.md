@@ -84,6 +84,8 @@ under `dev.alllexey.itmowidgets`. Dependencies point inward:
 
 Not every feature has every layer. A contract two features share lives in
 `:shared:core` (`core/<topic>`); the feature that owns the data implements it.
+For example, the sport tab and recordbook share `SportScoreSummary` in
+`core/sport` for the credited total and whether it meets the goal.
 Wire types of MyItmoApi and the Backend client stop in `data`.
 
 ### Screen state and events
@@ -306,4 +308,5 @@ Backend, MyItmoApi and the web version live in their own repositories
 `:shared:backend-client` mirrors its contract (`scripts/sync-backend-contract.sh`,
 [CONTRACT.md](../shared/backend-client/CONTRACT.md)); MyItmoApi is the only client
 of MyITMO and BARS, so extend it instead of adding a second one. ISU pages are read on the device by `IsuWebClient`
-(`core/network`, [ADR 0037](adr/0037-on-device-isu-client.md)) with the phone's ITMO.ID cookies.
+and the VT account page of se.ifmo.ru by `SeWebClient` (`core/network`,
+[ADR 0037](adr/0037-on-device-isu-client.md)) with the phone's ITMO.ID cookies.

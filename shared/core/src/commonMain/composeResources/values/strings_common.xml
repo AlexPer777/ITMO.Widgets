@@ -127,7 +127,6 @@
     <string name="user_profile_schedule_title">Расписание</string>
     <string name="user_profile_sport_title">Спорт</string>
     <string name="user_profile_hidden">Скрыто настройками приватности</string>
-    <string name="my_itmo_web_title">My ITMO</string>
     <string name="links_title">Ссылки</string>
     <string name="links_add">Добавить ссылку</string>
     <string name="links_chats">Чаты</string>
@@ -160,7 +159,7 @@
     <string name="services_consent_privacy">Расписание и спорт сначала видят только друзья. Выключить и удалить всё можно в настройках, «Сервер ITMO.Widgets».</string>
     <string name="services_consent_connect">Подключить</string>
     <string name="services_consent_later">Не сейчас</string>
-    <string name="services_stored_identity">ИСУ, имя и фото из ITMO.ID</string>
+    <string name="services_stored_identity">ИСУ, имя, фото и день рождения из ITMO.ID</string>
     <string name="services_stored_group">Учебная группа</string>
     <string name="services_stored_schedule">Расписание на ближайшие недели</string>
     <string name="services_stored_sport">Записи и очереди на спорт, итоги попыток записи</string>
