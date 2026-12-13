@@ -6,9 +6,16 @@ publication or deployment.
 
 ## Unreleased
 
+- A website among a person’s contacts shows a globe instead of the link icon.
+- Your own profile card no longer shows the «это вы» pill.
+- Android 17: the widgets gallery and widgets with a status pill no longer crash; the pill colour is a tint of
+  its rounded background on Android 12 and later.
 - Android and iOS can display the interface in English, including widgets and notifications. The app follows the
   selected system language and uses Russian as its fallback ([ADR 0042](docs/adr/0042-app-localization.md)).
   «Язык» in the settings opens the system's language choice on Android 13+ and iOS.
+- Pre-reform Russian («Русскій дореформенный»), with the old orthography and archaic words, in the system's
+  language list on iOS and in the app's own «Язык» choice on Android 13+, where the system list omits it
+  ([ADR 0043](docs/adr/0043-pre-reform-russian.md)).
 
 - Home Screen widgets and their previews on Android and iOS follow the light, dark or system mode selected in
   `Оформление` while `Виджеты в цвет темы` is on.
