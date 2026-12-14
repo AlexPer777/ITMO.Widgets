@@ -6,6 +6,21 @@ publication or deployment.
 
 ## Unreleased
 
+- iOS: the QR widget keeps showing the last loaded pass at any age, as on Android, instead of asking to refresh an
+  hour after the pass sheet loaded it; `qr-pass-v1.json` gains `savedAt`, the pass's load time.
+- Сегодня: the route button of a lesson names the building in short, `1506, Кронва`, like the lesson rows.
+- Screenshots rendered in English or pre-reform Russian (`-Pshots.locale`) format dates in that language as well:
+  the app language the shared formatters read now follows the capture's locale, so birthdays on Today read
+  "Tomorrow, 8 September" instead of Russian month names.
+- Screenshot tests capture the shell and the five tab roots in three foldable windows (unfolded 840 x 700 dp, a flip
+  phone's cover 360 x 374 dp and its tall inner screen 360 x 880 dp), and a shell test recreates it at a wider window
+  and back with the tab and the back stack kept. The baselines show today's layouts, stretched on the unfolded screen.
+
+## 2.3.9 — 2026-12-13
+
+- The schedule no longer empties itself when the last successful refresh is more than a day old: offline or while
+  MyITMO is down, the feed, Сегодня and the widgets keep the last known lessons. The schedule cache decodes each day
+  once and wakes only the screens whose days changed, and the feed joins lessons with changes off the main thread.
 - A website among a person’s contacts shows a globe instead of the link icon.
 - Your own profile card no longer shows the «это вы» pill.
 - The app's browser of ITMO sites: BARS and Физика sign in with ITMO.ID by themselves, the LMS opens the student
@@ -20,7 +35,8 @@ publication or deployment.
   «Язык» in the settings opens the system's language choice on Android 13+ and iOS.
 - Pre-reform Russian («Русскій дореформенный»), with the old orthography and archaic words, in the system's
   language list on iOS and in the app's own «Язык» choice on Android 13+, where the system list omits it
-  ([ADR 0043](docs/adr/0043-pre-reform-russian.md)).
+  ([ADR 0043](docs/adr/0043-pre-reform-russian.md)). It covers the whole app except the debug screen, Siri phrases,
+  the consent and licence texts and the way back to «Русский».
 
 - Home Screen widgets and their previews on Android and iOS follow the light, dark or system mode selected in
   `Оформление` while `Виджеты в цвет темы` is on.
@@ -135,10 +151,14 @@ publication or deployment.
 - Nightly `build-health` runs again: the dependency-analysis plugin goes from 3.20.1 to 3.21.0. 3.20.1 crashed in
   `:shared:core:computeActualUsageAndroidMain` (`Empty collection can't be reduced` in its new search for the lowest
   common ancestor of KMP source sets), so the advisory report was missing in every nightly since 2026-11-11.
-- Сегодня shows what is left of the day: under the hero only the lessons still ahead (`Дальше сегодня`, `ещё 2 из
-  5`), the hero's lesson is not repeated; then `Нужно сделать`, `Дни рождения` and the row `Завтра 2 пары`, which
-  opens the schedule on tomorrow. A day without lessons is a small `Пар нет` card with the rest of the screen under
-  it. Android and iOS.
+- Сегодня is the day on one rail, with no big card for one lesson: the lessons that are over fold into one line
+  each, the rest follow as the timeline, and `Завтра 2 пары, с 10:00, 1404` is its last line, which opens the
+  schedule on tomorrow. The next lesson says `через 15 мин` within the hour, a running window `Окно, ещё 1 ч 40 мин`.
+  A button only while a lesson matters: `Подключиться` on an online lesson from half an hour before it, the place
+  itself (`1506, Кронверкский пр., 49`) as the way there from half an hour before an in-person lesson to a quarter
+  of an hour into it; never for tomorrow. Once today is over, tomorrow's lessons follow under `Завтра, вторник`; a
+  free day says `Сегодня пар нет` over them. Then `Нужно сделать` as rows with a small button and `Дни рождения`,
+  two people and `Ещё 3 на неделе`. Android and iOS.
 - The bell no longer shows a mark as new after its subject was opened, for example by a tap on the notification: an
   event read at its home is neither counted on the bell nor listed under `Новое` (`BellItem.read`). Android and iOS.
 
