@@ -1,9 +1,20 @@
 package dev.alllexey.itmowidgets.feature.map.presentation
 
 import dev.alllexey.itmowidgets.core.location.MapDestination
+import dev.alllexey.itmowidgets.core.navigation.RoomBookingFormArgs
 import dev.alllexey.itmowidgets.core.result.AppError
+import dev.alllexey.itmowidgets.core.text.DateTexts
 import dev.alllexey.itmowidgets.core.text.UiText
+import dev.alllexey.itmowidgets.feature.map.domain.booking.BookableRoom
+import dev.alllexey.itmowidgets.feature.map.domain.booking.BusyInterval
+import dev.alllexey.itmowidgets.feature.map.domain.booking.DaySlots
 import dev.alllexey.itmowidgets.shared.feature.map.MapStrings
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.format
+import kotlinx.datetime.toInstant
 
 /** Fictional map states for the previews, the screenshot baselines and the iOS snapshot tests. */
 object CampusMapSamples {
@@ -110,6 +121,134 @@ object CampusMapSamples {
     val NoPlan = CampusMapUiState.NoPlan("Вяземский пер., 5-7", MapDestination("Вяземский пер., 5-7", "Вяземский переулок, 5-7", 59.97, 30.30))
 
     val Failed = CampusMapUiState.Failed(AppError.Network)
+
+    // Booking: Tuesday 15 December 2026 at 12:10 in Moscow; the coworking 1419 can be booked a week ahead, the
+    // classroom 2403 from tomorrow to the day after, the hall 1216 five days ahead. The states are built on each read,
+    // so their dates are formatted in the language of the capture that reads them.
+    private val moscow = TimeZone.of("Europe/Moscow")
+    private val today = LocalDate(2026, 12, 15)
+    private val now = LocalDateTime(today, LocalTime(12, 10)).toInstant(moscow)
+    private val coworking = BookableRoom(isuRoomId = 262, categoryId = 1, minDays = 0, maxDays = 7)
+    private val classroom = BookableRoom(isuRoomId = 59, categoryId = 2, minDays = 1, maxDays = 3, competingRequests = true)
+    private val hall = BookableRoom(isuRoomId = 77, categoryId = 3, minDays = 0, maxDays = 5)
+    private val bookablePlaces = listOf(PlaceChip(Place.BOOKABLE, Place.BOOKABLE.text, selected = false)) + places
+
+    private val coworkingCard = RoomCard(
+        roomId = 262,
+        title = UiText.Dynamic("1419"),
+        subtitle = subtitle(UiText.Dynamic("Lemon Classroom"), UiText.Res(MapStrings.map_floor, listOf(4))),
+        note = null,
+        icon = "coworking",
+    )
+
+    private val classroomCard = RoomCard(
+        roomId = 59,
+        title = UiText.Dynamic("2403"),
+        subtitle = subtitle(UiText.Res(MapStrings.map_kind_education), UiText.Res(MapStrings.map_floor, listOf(4))),
+        note = null,
+        icon = "auditory",
+    )
+
+    private val hallCard = RoomCard(
+        roomId = 77,
+        title = UiText.Dynamic("1216"),
+        subtitle = subtitle(UiText.Dynamic("Актовый зал"), UiText.Res(MapStrings.map_floor, listOf(2))),
+        note = null,
+        icon = "conferenceroom",
+    )
+
+    private fun bookable(
+        day: Int,
+        availability: RoomAvailability,
+        own: List<OwnBookingRow> = emptyList(),
+        room: BookableRoom = coworking,
+        card: RoomCard = coworkingCard,
+        title: String = "1419",
+    ) = Room.copy(
+        room = card.copy(
+            booking = BookingTexts.view(
+                room, room.window(today)!!, LocalDate(2026, 12, day), today, availability,
+                RoomBookingFormArgs(room.isuRoomId, title, "Кронверкский пр., 49", 3, LocalDate(2026, 12, day).toString()),
+            ).copy(own = own),
+        ),
+        search = idle.copy(places = bookablePlaces),
+    )
+
+    private fun ownRow(id: Long, day: Int, from: LocalTime, to: LocalTime, status: String, cancellable: Boolean = true, cancelling: Boolean = false) =
+        OwnBookingRow(
+            id = id,
+            text = UiText.Res(
+                MapStrings.map_booking_own_row,
+                listOf(BookingTexts.day(LocalDate(2026, 12, day), today), from.format(DateTexts.TIME), to.format(DateTexts.TIME), UiText.Res(status)),
+            ),
+            cancellable = cancellable,
+            cancelling = cancelling,
+        )
+
+    private fun day(day: Int, vararg busy: Pair<LocalTime, LocalTime>): RoomAvailability {
+        val date = LocalDate(2026, 12, day)
+        val intervals = busy.map { (from, to) -> BusyInterval(LocalDateTime(date, from).toInstant(moscow), LocalDateTime(date, to).toInstant(moscow)) }
+        return BookingTexts.ready(DaySlots.of(date, intervals, now, moscow))
+    }
+
+    /** Today after noon: the morning gone by, two bookings, the rest free. */
+    val BookingToday: CampusMapUiState.Plan get() = bookable(15, day(15, LocalTime(13, 0) to LocalTime(14, 30), LocalTime(17, 0) to LocalTime(19, 0)))
+
+    /** Tomorrow with nothing booked. */
+    val BookingFree: CampusMapUiState.Plan get() = bookable(16, day(16))
+
+    /** A day booked from opening to closing. */
+    val BookingFull: CampusMapUiState.Plan get() = bookable(17, day(17, LocalTime(8, 0) to LocalTime(12, 0), LocalTime(12, 0) to LocalTime(18, 30), LocalTime(18, 30) to LocalTime(23, 0)))
+
+    val BookingLoading: CampusMapUiState.Plan get() = bookable(15, RoomAvailability.Loading)
+
+    val BookingFailed: CampusMapUiState.Plan get() = bookable(15, RoomAvailability.Failed)
+
+    /** The student's own bookings of the room under the day: one today, one being cancelled. */
+    val BookingOwn: CampusMapUiState.Plan
+        get() = bookable(
+            15,
+            day(15, LocalTime(13, 0) to LocalTime(14, 30), LocalTime(17, 0) to LocalTime(19, 0)),
+            own = listOf(
+                ownRow(9702, 15, LocalTime(17, 0), LocalTime(19, 0), MapStrings.map_booking_status_agreed),
+                ownRow(9705, 17, LocalTime(10, 0), LocalTime(12, 0), MapStrings.map_booking_status_sent, cancelling = true),
+            ),
+        )
+
+    /** `Отменить бронь?` over the map. */
+    val BookingCancel: CampusMapUiState.Plan
+        get() = BookingOwn.copy(
+            cancelQuestion = BookingCancelQuestion(
+                9702,
+                UiText.Joined(
+                    listOf(
+                        UiText.Dynamic("1419"),
+                        UiText.Res(MapStrings.map_book_when, listOf(BookingTexts.day(today, today), "17:00", "19:00")),
+                    ),
+                    ", ",
+                ),
+            ),
+        )
+
+    /** A classroom of MyITMO's classroom pool: tomorrow and the day after, a class in the morning. */
+    val BookingClassroom: CampusMapUiState.Plan
+        get() = bookable(16, day(16, LocalTime(8, 20) to LocalTime(11, 30)), room = classroom, card = classroomCard, title = "2403")
+
+    /** An assembly hall booked five days ahead, an event in the evening. */
+    val BookingHall: CampusMapUiState.Plan
+        get() = bookable(18, day(18, LocalTime(17, 0) to LocalTime(21, 0)), room = hall, card = hallCard, title = "1216")
+
+    /** `Можно забронировать` chosen: the building's bookable rooms. */
+    val BookablePlace = Room.copy(
+        room = null,
+        search = idle.copy(
+            places = bookablePlaces.map { it.copy(selected = it.place == Place.BOOKABLE) },
+            results = listOf(
+                SearchResult(13, 262, UiText.Dynamic("1419"), subtitle(UiText.Dynamic("Lemon Classroom"), UiText.Res(MapStrings.map_floor, listOf(4))), "coworking"),
+                SearchResult(13, 301, UiText.Dynamic("2202"), subtitle(UiText.Res(MapStrings.map_kind_meetingroom), UiText.Res(MapStrings.map_floor, listOf(2))), "meetingroom"),
+            ),
+        ),
+    )
 
     private fun subtitle(vararg parts: UiText) = UiText.Joined(parts.toList(), " · ")
 

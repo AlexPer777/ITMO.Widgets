@@ -7,6 +7,7 @@ import dev.alllexey.itmowidgets.core.lesson.LessonChange
 import dev.alllexey.itmowidgets.core.lesson.LessonDay
 import dev.alllexey.itmowidgets.core.lesson.LessonTarget
 import dev.alllexey.itmowidgets.core.lesson.QueuePlace
+import dev.alllexey.itmowidgets.core.lesson.RoomBookingMark
 import dev.alllexey.itmowidgets.core.lesson.SportMark
 import dev.alllexey.itmowidgets.core.model.Birthday
 import dev.alllexey.itmowidgets.core.model.UserSharing
@@ -14,7 +15,9 @@ import dev.alllexey.itmowidgets.core.model.UserSummary
 import dev.alllexey.itmowidgets.core.navigation.AppTab
 import dev.alllexey.itmowidgets.core.navigation.EntryRoute
 import dev.alllexey.itmowidgets.core.navigation.LessonDetailsArgs
+import dev.alllexey.itmowidgets.core.navigation.TabRequest
 import dev.alllexey.itmowidgets.core.result.AppError
+import dev.alllexey.itmowidgets.core.schedule.ROOM_BOOKING_TYPE_ID
 import dev.alllexey.itmowidgets.core.text.AppIcon
 import dev.alllexey.itmowidgets.core.text.UiText
 import dev.alllexey.itmowidgets.core.today.TodayTodo
@@ -99,6 +102,16 @@ object TodaySamples {
         target = EntryRoute(AppTab.HOME),
     )
 
+    /** The sport debt's item as `SportDebtTodoSource` makes it (feature-sport), its texts written out here. */
+    val SportDebtTodo = TodayTodo(
+        id = "sport-debt",
+        icon = AppIcon.SPRINT,
+        title = UiText.Dynamic("Закройте долг по физкультуре"),
+        reason = UiText.Dynamic("Нужно набрать 20 баллов"),
+        action = UiText.Dynamic("Открыть"),
+        target = EntryRoute(AppTab.SPORT, request = TabRequest.SportMine),
+    )
+
     private fun friend(isu: Int, name: String, month: Int, day: Int) =
         UserSummary(isu, name, pictureUrl = null, groups = emptyList(), sharing = UserSharing(sport = false, schedule = false), birthday = Birthday(month, day))
 
@@ -120,6 +133,48 @@ object TodaySamples {
 
     /** The whole feed: the lessons that are over, one that runs, the rest of the day, tomorrow, a thing to do, birthdays. */
     val Feed: TodayUiState = at("12:22", todos = listOf(BarsTodo), friends = Friends)
+
+    /** An own room booking as the schedule makes its row: never the lesson to go to, `ждёт согласования` until agreed. */
+    private fun booking(start: String, end: String, room: String, number: String, title: String, mark: RoomBookingMark) = DayLesson(
+        start = LocalTime.parse(start),
+        end = LocalTime.parse(end),
+        subject = room,
+        typeId = ROOM_BOOKING_TYPE_ID,
+        teacher = null,
+        room = number,
+        building = "Кронверкский пр., 49",
+        online = false,
+        target = LessonTarget.RoomBooking(
+            LessonDetailsArgs(-1, Monday.toString(), room, ROOM_BOOKING_TYPE_ID, "", start, end, null, null, number, "Кронверкский пр., 49", null, null, null, null, null, null),
+        ),
+        note = title,
+        roomBooking = mark,
+    )
+
+    /**
+     * Monday at 13:20 with an agreed meeting room before the online lesson and a coworking seat that waits for approval
+     * in the evening: the hero is the lesson, not the booking in between.
+     */
+    val Bookings: TodayUiState = TodayPresenter.state(
+        LocalDateTime(Monday, LocalTime(13, 20)),
+        listOf(
+            LessonDay(
+                Monday,
+                (
+                    today +
+                        booking("13:30", "15:00", "Переговорная", "1410", "Подготовка к хакатону", RoomBookingMark.AGREED) +
+                        booking("18:40", "20:00", "Рабочее место 05", "1302", "Курсовая работа", RoomBookingMark.UNCONFIRMED)
+                    ).sortedBy { it.start },
+                Instant.parse("2026-09-07T08:44:00Z"),
+            ),
+            LessonDay(Tuesday, tomorrow, Instant.parse("2026-09-07T08:44:00Z")),
+        ),
+        emptyList(),
+        emptyList(),
+        TodayRefresh.Done,
+        refreshing = false,
+        Zone,
+    )
 
     val Overlap: TodayUiState = TodayPresenter.state(
         LocalDateTime(Monday, LocalTime(18, 38)),
@@ -263,5 +318,17 @@ object TodaySamples {
                 title = UiText.Dynamic("Платёж зачислен"), text = UiText.Dynamic("Договор найма · Сентябрь 2026 · 1\u00A0500\u00A0₽"),
             ),
         ).map { BellRow(it, new = false, time = UiText.Dynamic("вчера")) },
+    )
+
+    /** A status change of an own request: its name with my.itmo's label before and after. */
+    val BellRequests = BellUiState(
+        loading = false,
+        fresh = listOf(
+            BellItem(
+                id = "request", kind = BellKind.REQUEST, at = at,
+                title = UiText.Dynamic("Справка об обучении"),
+                was = UiText.Dynamic("На рассмотрении"), now = UiText.Dynamic("Готова к выдаче"),
+            ),
+        ).map { BellRow(it, new = true, time = UiText.Dynamic("12:05")) },
     )
 }

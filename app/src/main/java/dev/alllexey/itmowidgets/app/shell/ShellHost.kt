@@ -72,6 +72,8 @@ import dev.alllexey.itmowidgets.core.navigation.appRouteSerializersModule
 import dev.alllexey.itmowidgets.core.navigation.from
 import dev.alllexey.itmowidgets.core.session.SessionRepository
 import dev.alllexey.itmowidgets.designsystem.components.navigation.NavigationBarTokens
+import dev.alllexey.itmowidgets.designsystem.components.navigation.NavigationRailTokens
+import dev.alllexey.itmowidgets.designsystem.host.TabNavigation
 import dev.alllexey.itmowidgets.designsystem.host.ItmoComposeHost
 import dev.alllexey.itmowidgets.designsystem.kit.ItmoSnackbarHost
 import dev.alllexey.itmowidgets.designsystem.theme.ItmoTheme
@@ -176,15 +178,21 @@ class ShellHost(
                 val background = ItmoTheme.colorScheme.background.toArgb()
                 SideEffect { activity.window.setBackgroundDrawable(ColorDrawable(background)) }
                 // Test tags become resource ids, so the UiAutomator journeys of :baselineprofile find the shell.
+                val window = currentWindowLayout()
+                val tabs = surface is ShellSurface.Tabs
+                val rail = tabs && window.tabNavigation == TabNavigation.RAIL
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                    ShellContent(navigator, registry, surface, onDemoSignIn = ::signOut)
+                    ShellContent(navigator, registry, surface, onDemoSignIn = ::signOut, window = window)
                     ItmoSnackbarHost(
                         snackbars,
                         Modifier
                             .align(Alignment.BottomCenter)
                             .windowInsetsPadding(WindowInsets.navigationBars)
-                            // Above the bar, which is at least this tall.
-                            .padding(bottom = if (surface is ShellSurface.Tabs) NavigationBarTokens.MinHeight else 0.dp),
+                            // Above the bar, which is at least this tall, or beside the rail.
+                            .padding(
+                                start = if (rail) NavigationRailTokens.Width else 0.dp,
+                                bottom = if (tabs && !rail) NavigationBarTokens.MinHeight else 0.dp,
+                            ),
                     )
                 }
             }
@@ -213,6 +221,7 @@ class ShellHost(
             sportPredicted = intent.getBooleanExtra(AppEntryIntents.EXTRA_SPORT_PREDICTED, false),
             connection = intent.getStringExtra(AppEntryIntents.EXTRA_CONNECTION),
             links = subjectLinksArgs(intent),
+            request = intent.getLongExtra(AppEntryIntents.EXTRA_REQUEST, 0L),
         ) ?: return
         routes.offer(route)
         routeOffers++

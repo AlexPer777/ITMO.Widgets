@@ -12,11 +12,25 @@ final class SportSnapshotTests: XCTestCase {
     private let samples = SportSamples.shared
 
     func testMine() {
-        assertSport(.my, my: samples.my(state: "active"), named: "my")
+        assertSport(.my, my: samples.my(state: "active"), named: "my", appearances: .largeText)
     }
 
     func testMineEmpty() {
-        assertSport(.my, my: samples.my(state: "none"), named: "my-none", appearances: [.light, .dark])
+        assertSport(.my, my: samples.my(state: "none"), named: "my-none")
+    }
+
+    /// No attempts left: the attempts line under the ring in the error colour.
+    func testMineWithoutAttempts() {
+        assertSport(.my, my: samples.my(state: "active", status: "none"), named: "my-no-attempts")
+    }
+
+    /// A debt of 20 points first under the ring, a button to its sheet; its lines wrap at AX1.
+    func testMineWithADebt() {
+        assertSport(.my, my: samples.my(state: "active", status: "debt"), named: "my-debt", appearances: .largeText)
+    }
+
+    func testDebtSheet() {
+        assertSheet(SportDebtSheet(sheet: samples.debtSheet(kind: "full")), named: "debt", appearances: .largeText)
     }
 
     func testMineSections() {
@@ -30,54 +44,54 @@ final class SportSnapshotTests: XCTestCase {
             .padding(.top, 60)
         }
         .background(Color(.systemGroupedBackground))
-        assertScreenAppearances(of: screen, named: "my-sections", appearances: [.light, .dark], settle: 1)
+        assertScreenAppearances(of: screen, named: "my-sections", settle: 1)
     }
 
     func testSignUp() {
-        assertSport(.sign, sign: samples.sign(filters: "none", day: "normal"), named: "sign")
+        assertSport(.sign, sign: samples.sign(filters: "none", day: "normal"), named: "sign", appearances: .largeText)
     }
 
     func testSignUpFiltered() {
-        assertSport(.sign, sign: samples.sign(filters: "active", day: "normal"), named: "sign-filtered", appearances: [.light, .dark])
+        assertSport(.sign, sign: samples.sign(filters: "active", day: "normal"), named: "sign-filtered")
     }
 
     func testSignUpEmptyDay() {
-        assertSport(.sign, sign: samples.sign(filters: "none", day: "empty"), named: "sign-empty", appearances: [.light, .dark])
+        assertSport(.sign, sign: samples.sign(filters: "none", day: "empty"), named: "sign-empty")
     }
 
     func testSignUpNextWeek() {
-        assertSport(.sign, sign: samples.sign(filters: "none", day: "week2"), named: "sign-week2", appearances: [.light, .dark])
+        assertSport(.sign, sign: samples.sign(filters: "none", day: "week2"), named: "sign-week2")
     }
 
     func testFilters() {
-        assertSheet(SportFiltersSheet(filters: samples.sign(filters: "sheet", day: "normal").filters!), named: "filters")
+        let filters = samples.sign(filters: "sheet", day: "normal").filters!
+        assertSheet(SportFiltersSheet(filters: filters), named: "filters", appearances: .largeText)
     }
 
     func testFiltersWithEveryType() {
         assertSheet(
             SportFiltersSheet(filters: samples.sign(filters: "sheet-all", day: "normal").filters!),
-            named: "filters-all",
-            appearances: [.light, .dark]
+            named: "filters-all"
         )
     }
 
     func testLessonWithAClash() {
-        assertSheet(SportLessonSheetContent(sheet: samples.lesson(offer: "clash")), named: "lesson-clash")
+        let sheet = SportLessonSheetContent(sheet: samples.lesson(offer: "clash"))
+        assertSheet(sheet, named: "lesson-clash", appearances: .largeText)
     }
 
     func testLessonToBook() {
-        assertSheet(SportLessonSheetContent(sheet: samples.lesson(offer: "can")), named: "lesson-can", appearances: [.light, .dark])
+        assertSheet(SportLessonSheetContent(sheet: samples.lesson(offer: "can")), named: "lesson-can")
     }
 
     func testLessonForTheQueue() {
-        assertSheet(SportLessonSheetContent(sheet: samples.lesson(offer: "queue")), named: "lesson-queue", appearances: [.light, .dark])
+        assertSheet(SportLessonSheetContent(sheet: samples.lesson(offer: "queue")), named: "lesson-queue")
     }
 
     func testLessonBooked() {
         assertSheet(
             SportLessonSheetContent(sheet: samples.lesson(offer: "booked"), section: samples.sectionToggle(state: "on")),
-            named: "lesson-booked",
-            appearances: [.light, .dark]
+            named: "lesson-booked"
         )
     }
 
@@ -86,7 +100,6 @@ final class SportSnapshotTests: XCTestCase {
         assertSheet(
             SportLessonSheetContent(sheet: samples.lesson(offer: "booked"), section: samples.sectionToggle(state: "on")),
             named: "lesson-booked-whole",
-            appearances: [.light],
             height: 1000
         )
     }
@@ -94,8 +107,7 @@ final class SportSnapshotTests: XCTestCase {
     func testLessonBookedInAFullSection() {
         assertSheet(
             SportLessonSheetContent(sheet: samples.lesson(offer: "booked"), section: samples.sectionToggle(state: "full")),
-            named: "lesson-section-full",
-            appearances: [.light, .dark]
+            named: "lesson-section-full"
         )
     }
 
@@ -104,7 +116,7 @@ final class SportSnapshotTests: XCTestCase {
     }
 
     func testJoinAFutureLesson() {
-        assertSheet(SportJoinSheet(join: samples.join(kind: "future")) { _ in }, named: "join-future", appearances: [.light, .dark])
+        assertSheet(SportJoinSheet(join: samples.join(kind: "future")) { _ in }, named: "join-future")
     }
 
     func testPoints() {
@@ -120,8 +132,7 @@ final class SportSnapshotTests: XCTestCase {
         assertPushed(
             SportPointsContent(state: samples.points(progress: "done")),
             title: "sport_points_title",
-            named: "points-done",
-            appearances: [.light, .dark]
+            named: "points-done"
         )
     }
 
@@ -130,7 +141,7 @@ final class SportSnapshotTests: XCTestCase {
         my: SportMyUiState? = nil,
         sign: SportSignUiState? = nil,
         named name: String,
-        appearances: [SnapshotAppearance] = SnapshotAppearance.all,
+        appearances: [SnapshotAppearance] = .standard,
         testName: String = #function
     ) {
         let myState = my ?? samples.my(state: "active")
@@ -147,7 +158,7 @@ final class SportSnapshotTests: XCTestCase {
     private func assertSheet<Sheet: View>(
         _ sheet: Sheet,
         named name: String,
-        appearances: [SnapshotAppearance] = SnapshotAppearance.all,
+        appearances: [SnapshotAppearance] = .standard,
         height: CGFloat = SnapshotMatrix.screenHeight,
         testName: String = #function
     ) {
@@ -160,7 +171,7 @@ final class SportSnapshotTests: XCTestCase {
         title: String,
         subtitle: String = "",
         named name: String,
-        appearances: [SnapshotAppearance] = SnapshotAppearance.all,
+        appearances: [SnapshotAppearance] = .standard,
         testName: String = #function
     ) {
         let screen = NavigationStack {

@@ -1,5 +1,7 @@
 package dev.alllexey.itmowidgets.core.navigation
 
+import dev.alllexey.itmowidgets.core.text.AppIcon
+import dev.alllexey.itmowidgets.shared.core.CoreStrings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.PolymorphicModuleBuilder
 import kotlinx.serialization.modules.SerializersModule
@@ -30,12 +32,33 @@ object AppRoutes {
     @Serializable
     data class TabRoot(val tab: AppTab) : AppRoute {
         override val kind get() = RouteKind.TAB_ROOT
+
+        /** Зачётка, Расписание and Профиль open screens; Сегодня and Спорт open sheets and stay alone. */
+        override val paneRole
+            get() = when (tab) {
+                AppTab.RECORDBOOK, AppTab.SCHEDULE, AppTab.ME -> PaneRole.LIST
+                AppTab.HOME, AppTab.SPORT -> PaneRole.FULL_WINDOW
+            }
+
+        override val panePlaceholder
+            get() = when (tab) {
+                AppTab.RECORDBOOK -> PanePlaceholder(CoreStrings.pane_placeholder_recordbook, AppIcon.BOOK_2)
+                AppTab.SCHEDULE -> PanePlaceholder(CoreStrings.pane_placeholder_schedule, AppIcon.CALENDAR_MONTH)
+                AppTab.ME -> PanePlaceholder(CoreStrings.pane_placeholder_profile, AppIcon.PERSON)
+                AppTab.HOME, AppTab.SPORT -> null
+            }
     }
 
     /** [page] is a `SettingsPage` name; a sub-page pushes another [Settings]. */
     @Serializable
     data class Settings(val page: String = ROOT_PAGE) : AppRoute {
         override val kind get() = RouteKind.SCREEN
+
+        /** The root lists the pages; a page and its sub-pages open beside the root. */
+        override val paneRole get() = if (page == ROOT_PAGE) PaneRole.LIST else PaneRole.DETAIL
+
+        override val panePlaceholder
+            get() = PanePlaceholder(CoreStrings.pane_placeholder_settings, AppIcon.TUNE).takeIf { page == ROOT_PAGE }
 
         companion object {
             const val ROOT_PAGE = "ROOT"
@@ -62,18 +85,32 @@ object AppRoutes {
     @Serializable
     data object Friends : AppRoute {
         override val kind get() = RouteKind.SCREEN
+        override val paneRole get() = PaneRole.LIST
+        override val panePlaceholder get() = PersonPlaceholder
     }
 
     @Serializable
     data class UserFriends(val isu: Int, val name: String = "") : AppRoute {
         override val kind get() = RouteKind.SCREEN
+        override val paneRole get() = PaneRole.LIST
+        override val panePlaceholder get() = PersonPlaceholder
     }
 
-    /** Built only from [UserScreenArgs.profileIsu] or another positive ISU. */
+    /**
+     * Built only from [UserScreenArgs.profileIsu] or another positive ISU. A list: the person's schedule, friends and
+     * sport open beside the card.
+     */
     @Serializable
     data class UserProfile(val isu: Int) : AppRoute {
         override val kind get() = RouteKind.SCREEN
+        override val paneRole get() = PaneRole.LIST
+
+        override val panePlaceholder
+            get() = PanePlaceholder(CoreStrings.pane_placeholder_user_profile, AppIcon.CALENDAR_MONTH)
     }
+
+    /** The placeholder beside a list of people. */
+    private val PersonPlaceholder = PanePlaceholder(CoreStrings.pane_placeholder_people, AppIcon.GROUP)
 
     /** Another user's schedule: it never consumes [TabRequest.ScheduleToday] and never opens the friend picker. */
     @Serializable
@@ -121,6 +158,9 @@ object AppRoutes {
     @Serializable
     data class ItmoWeb(val url: String = MY_ITMO_HOME) : AppRoute {
         override val kind get() = RouteKind.SCREEN
+
+        /** A website is laid out for the whole window; at half of it a page would be a phone's with the rail beside. */
+        override val paneRole get() = PaneRole.FULL_WINDOW
 
         companion object {
             /** my.itmo.ru's origin, which the browser's start page and the `Оплатить` links of the system browser share. */
@@ -179,6 +219,8 @@ object AppRoutes {
     @Serializable
     data object Devices : AppRoute {
         override val kind get() = RouteKind.SCREEN
+        override val paneRole get() = PaneRole.LIST
+        override val panePlaceholder get() = PanePlaceholder(CoreStrings.pane_placeholder_devices, AppIcon.DEVICES)
     }
 
     /**
@@ -289,6 +331,19 @@ object AppRoutes {
     @Serializable
     data class CampusMap(val args: CampusMapArgs = CampusMapArgs()) : AppRoute {
         override val kind get() = RouteKind.SCREEN
+
+        /** The plan uses every dp of the window; its search and card are capped on their own (`contentColumn()`). */
+        override val paneRole get() = PaneRole.FULL_WINDOW
+    }
+
+    /**
+     * The booking form of a room of the campus map (docs/features/map.md "Booking"): the form, the confirmation and
+     * the answer; a form sheet that asks before a filled form is discarded.
+     */
+    @Serializable
+    data class RoomBookingForm(val args: RoomBookingFormArgs) : AppRoute {
+        override val kind get() = RouteKind.SHEET
+        override val sheetPolicy get() = SheetPolicy(dismissal = SheetPolicy.Dismissal.FORM, textInput = true)
     }
 
     /** `Общежитие` of Профиль (docs/features/dormitory.md): the Этап общежития and the assigned dormitory. */
@@ -303,10 +358,61 @@ object AppRoutes {
         override val kind get() = RouteKind.SCREEN
     }
 
+    /**
+     * `Стипендия` of Профиль (docs/features/finances.md#scholarship): the assigned scholarships and the Выплаты by
+     * month.
+     */
+    @Serializable
+    data object Scholarship : AppRoute {
+        override val kind get() = RouteKind.SCREEN
+    }
+
+    /** `Брони аудиторий` of Профиль (docs/features/booking.md): the student's own room bookings. */
+    @Serializable
+    data object RoomBookings : AppRoute {
+        override val kind get() = RouteKind.SCREEN
+    }
+
+    /** `Заявки и справки` of Профиль (docs/features/requests.md): the student's own Заявки with their statuses. */
+    @Serializable
+    data object Requests : AppRoute {
+        override val kind get() = RouteKind.SCREEN
+    }
+
+    /**
+     * The sheet of the own request [requestId] (docs/features/requests.md#sheet): its status, the office's comment, the
+     * print files and the fields; tall, so the fields arriving later never resize it.
+     */
+    @Serializable
+    data class RequestDetails(val requestId: Long) : AppRoute {
+        override val kind get() = RouteKind.SHEET
+        override val sheetPolicy get() = SheetPolicy(height = SheetPolicy.Height.TALL)
+    }
+
+    /**
+     * `Новая заявка`, pushed from [Requests] (docs/features/requests.md#new-request): the templates the app files with
+     * its own form, in My ITMO's names and order.
+     */
+    @Serializable
+    data object RequestCatalog : AppRoute {
+        override val kind get() = RouteKind.SCREEN
+    }
+
+    /**
+     * The native form of the request template [templateId] (docs/features/requests.md#form): the fields, a
+     * confirmation of the values, one submit and its result.
+     */
+    @Serializable
+    data class RequestForm(val templateId: Long) : AppRoute {
+        override val kind get() = RouteKind.SCREEN
+    }
+
     /** `ИСУ` of Профиль (docs/features/me.md): the entries to [IsuMessages] and [Wifi]. */
     @Serializable
     data object Isu : AppRoute {
         override val kind get() = RouteKind.SCREEN
+        override val paneRole get() = PaneRole.LIST
+        override val panePlaceholder get() = PanePlaceholder(CoreStrings.pane_placeholder_isu, AppIcon.MAIL)
     }
 
     /** ISU messages (`Сообщения ИСУ`, docs/features/isu-messages.md): the inbox and the archive, read-only. */
@@ -371,8 +477,15 @@ object AppRoutes {
         subclass(LessonDetails::class)
         subclass(PendingSportDetails::class)
         subclass(CampusMap::class)
+        subclass(RoomBookingForm::class)
         subclass(Dormitory::class)
         subclass(Tuition::class)
+        subclass(Scholarship::class)
+        subclass(RoomBookings::class)
+        subclass(Requests::class)
+        subclass(RequestDetails::class)
+        subclass(RequestCatalog::class)
+        subclass(RequestForm::class)
         subclass(Isu::class)
         subclass(IsuMessages::class)
         subclass(ReportReview::class)

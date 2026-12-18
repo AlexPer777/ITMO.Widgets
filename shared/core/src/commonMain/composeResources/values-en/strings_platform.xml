@@ -73,6 +73,7 @@
     <string name="notification_channel_connections">Device connections</string>
     <string name="notification_channel_moderation">Moderation of links and reviews</string>
     <string name="notification_channel_dormitory_payments">Dormitory and payments</string>
+    <string name="notification_channel_requests">Requests and certificates</string>
     <string name="marks_new_title">New grades</string>
     <string name="marks_subjects_more">%1$s and %2$d\u00A0more</string>
     <string name="marks_bars_login_title">Sign in to BARS</string>
@@ -130,6 +131,7 @@
     <string name="widget_day_planned">%1$s, %2$s–%3$s</string>
     <string name="widget_day_with_sport">%1$s and sports</string>
     <string name="widget_day_sport_only">sports</string>
+    <string name="widget_day_booking_only">booking</string>
     <plurals name="widget_day_lessons">
         <item quantity="one">%1$d class</item>
         <item quantity="other">%1$d classes</item>

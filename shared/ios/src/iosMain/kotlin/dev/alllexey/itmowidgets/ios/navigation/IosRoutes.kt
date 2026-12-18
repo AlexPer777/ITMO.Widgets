@@ -39,6 +39,8 @@ enum class RouteFeature {
     MESSAGES,
     DORMITORY,
     FINANCES,
+    BOOKING,
+    REQUESTS,
     DEBUG,
 }
 
@@ -73,6 +75,13 @@ object IosRoutes {
      */
     fun lessonRoute(json: String): EntryRoute? =
         EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_LESSON, lesson = json)
+
+    /**
+     * A widget's own room booking: the campus map on its room over the schedule; [json] is the place as a
+     * `LessonDetailsArgs` JSON, a malformed one opens the schedule alone.
+     */
+    fun roomRoute(json: String): EntryRoute? =
+        EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_ROOM, lesson = json)
 
     /** A widget's sport booking or queue: Спорт on [lessonId], the catalog lesson a [predicted] one repeats. */
     fun sportRoute(lessonId: Long, predicted: Boolean): EntryRoute? =
@@ -120,9 +129,16 @@ object IosRoutes {
         AppRoutes.LessonDetails::class to RouteFeature.SCHEDULE,
         AppRoutes.PendingSportDetails::class to RouteFeature.SCHEDULE,
         AppRoutes.CampusMap::class to RouteFeature.MAP,
+        AppRoutes.RoomBookingForm::class to RouteFeature.MAP,
         AppRoutes.IsuMessages::class to RouteFeature.MESSAGES,
         AppRoutes.Dormitory::class to RouteFeature.DORMITORY,
         AppRoutes.Tuition::class to RouteFeature.FINANCES,
+        AppRoutes.Scholarship::class to RouteFeature.FINANCES,
+        AppRoutes.RoomBookings::class to RouteFeature.BOOKING,
+        AppRoutes.Requests::class to RouteFeature.REQUESTS,
+        AppRoutes.RequestDetails::class to RouteFeature.REQUESTS,
+        AppRoutes.RequestCatalog::class to RouteFeature.REQUESTS,
+        AppRoutes.RequestForm::class to RouteFeature.REQUESTS,
         AppRoutes.UserSport::class to RouteFeature.SPORT,
         AppRoutes.SportPoints::class to RouteFeature.SPORT,
         AppRoutes.CancelBookingConfirm::class to RouteFeature.SPORT,

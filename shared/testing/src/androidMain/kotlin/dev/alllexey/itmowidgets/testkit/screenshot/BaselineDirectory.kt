@@ -13,13 +13,18 @@ class BaselineDirectory(val dir: File) {
     fun file(base: String, appearance: PreviewAppearance): File = File(dir, fileName(base, appearance))
 
     /**
-     * The appearances [base] is captured in: light and dark, all four when [full], and every appearance it already has
+     * The appearances [base] is captured in: light and dark, all three ([PreviewAppearance.All]) when [full], and every appearance it already has
      * a baseline in, so a recorded baseline is never skipped by a narrower run. A [foldable] base (opted in by
-     * [PreviewScreenshots.foldables] or its `:app` test) adds the [PreviewAppearance.Foldables] in every run.
+     * [PreviewScreenshots.foldables] or its `:app` test) adds the [PreviewAppearance.Foldables] in every run, a [wide]
+     * one ([PreviewScreenshots.wide]) the [PreviewAppearance.Unfolded] alone.
      */
-    fun appearances(base: String, full: Boolean, foldable: Boolean = false): List<PreviewAppearance> =
+    fun appearances(base: String, full: Boolean, foldable: Boolean = false, wide: Boolean = false): List<PreviewAppearance> =
         PreviewAppearance.All.filter { full || it in PreviewAppearance.Default || file(base, it).isFile } +
-            if (foldable) PreviewAppearance.Foldables else emptyList()
+            when {
+                foldable -> PreviewAppearance.Foldables
+                wide -> listOf(PreviewAppearance.Unfolded)
+                else -> emptyList()
+            }
 
     /** Every PNG here with its base and appearance; both null for a name outside the scheme. */
     fun baselines(): List<Baseline> = dir.listFiles { file -> file.isFile && file.extension == PNG }

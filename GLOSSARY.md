@@ -36,6 +36,77 @@ _Avoid_: installment, invoice
 A Договор with a negative balance or at least one overdue unpaid Платёж.
 _Avoid_: задолженность, недоплата, arrears
 
+### Scholarship
+
+**Стипендия**:
+What ITMO pays the student, as one Профиль row and screen: the assigned scholarships and every Выплата, including
+the one-time support payments my.itmo lists with them.
+_Avoid_: стипуха, grant, stipend (in UI text)
+
+**Выплата**:
+One payment date of the scholarship: what reached the student's bank account that day, made of one or more
+Начисления.
+_Avoid_: платёж (that is a Платёж of a Договор), поступление, transfer
+
+**Начисление**:
+One accrual kind of a Выплата as my.itmo names it (the academic scholarship, an allowance, a support payment) with
+its amount.
+_Avoid_: статья, item, deduction
+
+**Назначенная стипендия**:
+A scholarship assigned to the student for one or more periods, with its amount; my.itmo may list none even while it
+pays.
+_Avoid_: активная стипендия, appointment
+
+### Room booking
+
+**Бронь**:
+A room, a coworking or a single seat the student booked in my.itmo for a time, or was added to by another student.
+_Avoid_: бронирование (for one booking), reservation
+
+**Соорганизатор**:
+A student another student added to their Бронь; only the owner, the организатор, may change or cancel it.
+_Avoid_: участник, co-owner
+
+**Согласование**:
+The review by ITMO staff that every new Бронь goes through: until it is decided the Бронь stays `Отправлена`
+(status 2). The app's form says so before sending. A group's `can_book_unconfirmed` is not about it: it only lets others
+ask for time that someone else's Бронь holds until that one is `Согласована`.
+_Avoid_: подтверждение, модерация, approval process (in UI text)
+
+**Ваши брони**:
+The student's own upcoming Брони of one room, listed on the campus map's room card; co-booked ones are not among them.
+_Avoid_: мои брони, мои бронирования
+
+### Requests
+
+**Заявка**:
+A request the student files with a university office through My ITMO, such as a **Справка** or an application; it has
+my.itmo's status and the office's comment.
+_Avoid_: обращение, application (in UI text), ticket
+
+**Справка**:
+A certificate the university issues on a Заявка: a document confirming study, a scholarship and the like.
+_Avoid_: certificate (in Russian UI text), документ
+
+**Заявка в работе**:
+A Заявка whose status is not known to be final; the count Профиль shows. Only `Обработана` is known final today.
+_Avoid_: открытая, активная, незакрытая
+
+**Заявление**:
+The PDF my.itmo generates from a Заявка's entered fields; the print file whose download id is the request's own.
+_Avoid_: бланк, application PDF (in UI text)
+
+**Готовый документ**:
+Any other print file of a Заявка, attached by the office as the result (a signed Справка, say).
+_Avoid_: результат, вложение
+
+**Шаблон заявки** (template):
+A kind of Заявка in my.itmo's catalog with its own form; the app files every template from its own form unless it
+has a field of a kind the app does not know. The separate v2 forms (**v2 form**, opened by an alias) are filed on
+my.itmo.ru.
+_Avoid_: тип заявки, форма (for the template itself)
+
 ### English interface
 
 The English catalog (`values-en/`, ADR 0042) uses one term for each of these. The Russian is the source text.
@@ -60,6 +131,9 @@ The English catalog (`values-en/`, ADR 0042) uses one term for each of these. Th
 | Пропуск | Pass, QR pass | QR Pass |
 | Оформление | Appearance | Registration, design |
 | Общежитие | Dormitory | dorm, hostel |
+| Бронь (аудитории) | Room booking | reservation |
+| Соорганизатор | co-booker | co-organizer, co-owner |
+| Заявка, справка | request, certificate | application, petition, reference |
 | Преподаватель | Teacher | lecturer, instructor |
 
 Contractions (`don’t`, `didn’t`) are used throughout, with the typographic apostrophe; an ellipsis is `…`.

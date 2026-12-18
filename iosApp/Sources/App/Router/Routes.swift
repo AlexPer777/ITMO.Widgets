@@ -45,6 +45,8 @@ enum Routes {
         case .messages: return messages(route)
         case .dormitory: return dormitory(route)
         case .finances: return finances(route)
+        case .booking: return booking(route)
+        case .requests: return requests(route)
         case .debug: return debug(route)
         }
     }

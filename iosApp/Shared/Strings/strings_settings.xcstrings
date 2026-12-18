@@ -2041,6 +2041,54 @@
         }
       }
     },
+    "notifications_requests" : {
+      "comment" : "Generated from strings_settings.xml",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requests and certificates"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заявки и справки"
+          }
+        },
+        "ru-Cyrs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прошенія и справки"
+          }
+        }
+      }
+    },
+    "notifications_requests_text" : {
+      "comment" : "Generated from strings_settings.xml",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status changes of your requests"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменения статусов ваших заявок"
+          }
+        },
+        "ru-Cyrs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Измѣненія отмѣтокъ вашихъ прошеній"
+          }
+        }
+      }
+    },
     "notifications_sound" : {
       "comment" : "Generated from strings_settings.xml",
       "extractionState" : "manual",
@@ -4293,6 +4341,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для самозаписи потребно подключеніе къ ITMO.Widgets."
+          }
+        }
+      }
+    },
+    "settings_schedule_room_bookings_description" : {
+      "comment" : "Generated from strings_settings.xml",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show your room bookings in your schedule and widgets."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать свои брони в расписании и виджетах."
+          }
+        },
+        "ru-Cyrs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать свои заказы въ своемъ росписаніи и окошечкахъ."
+          }
+        }
+      }
+    },
+    "settings_schedule_room_bookings_title" : {
+      "comment" : "Generated from strings_settings.xml",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Room bookings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Брони аудиторий"
+          }
+        },
+        "ru-Cyrs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заказы аудиторій"
           }
         }
       }

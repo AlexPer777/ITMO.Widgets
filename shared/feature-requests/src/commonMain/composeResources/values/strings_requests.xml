@@ -1,0 +1,134 @@
+<resources>
+    <!-- Профиль and the screen title -->
+    <string name="requests_title">Заявки и справки</string>
+    <!-- Профиль row status and screen subtitle: requests not known to be final (docs/features/requests.md) -->
+    <string name="requests_open_count">%1$d\u00A0в\u00A0работе</string>
+
+    <!-- A request in the list: the day it was filed, and the day my.itmo last changed it -->
+    <string name="requests_filed">Подана %1$s</string>
+    <string name="requests_filed_updated">Подана %1$s · обновлена %2$s</string>
+    <!-- my.itmo gave no status label -->
+    <string name="requests_status_unknown">Статус не указан</string>
+
+    <!-- States -->
+    <string name="requests_empty_title">Заявок нет</string>
+    <string name="requests_empty_text">Здесь появятся заявки и справки, которые вы подаёте в My ITMO</string>
+
+    <!-- The request sheet (docs/features/requests.md#sheet) -->
+    <string name="requests_sheet_title">Заявка</string>
+    <string name="requests_sheet_comment">Комментарий</string>
+    <string name="requests_sheet_files">Файлы</string>
+    <string name="requests_sheet_fields">Данные заявки</string>
+    <string name="requests_sheet_no_fields">My ITMO не показывает полей этой заявки</string>
+    <!-- A print file: the request's own application or a document the office prepared -->
+    <string name="requests_file_application">Заявление</string>
+    <string name="requests_file_ready">Готовый документ</string>
+    <string name="requests_file_unnamed">Файл заявки</string>
+    <string name="requests_file_unavailable">Открывается только в My ITMO</string>
+    <string name="requests_file_offline">Нет сети</string>
+    <string name="requests_file_failed">Не скачалось</string>
+    <string name="requests_file_no_viewer">Нет приложения для этого файла</string>
+    <!-- A field left empty, and a file field: the app gets no file for it -->
+    <string name="requests_field_empty">Не заполнено</string>
+    <string name="requests_field_file">Файл\u00A0— в My ITMO</string>
+
+    <!-- Cancelling a request from its sheet (docs/features/requests.md#cancel): the button and the question's confirm,
+         the question naming the request, and what the one cancel ended with -->
+    <string name="requests_cancel">Отменить заявку</string>
+    <string name="requests_cancel_question">Отменить заявку?</string>
+    <string name="requests_cancel_question_text">Заявка «%1$s» будет отозвана. Вернуть её нельзя: понадобится подать новую</string>
+    <string name="requests_cancelled">Заявка отменена</string>
+    <string name="requests_cancel_lost_gone">My ITMO не ответил вовремя, но заявки больше нет в списке</string>
+    <string name="requests_cancel_not_done">My ITMO не ответил, а заявка осталась в списке с прежним статусом: она не отменена. Можно попробовать ещё раз</string>
+    <string name="requests_cancel_changed">My ITMO не ответил, а статус заявки теперь «%1$s». Отменена ли она, неизвестно: проверьте ещё раз позже</string>
+    <string name="requests_cancel_unknown">My ITMO не ответил, а список заявок не загрузился. Неизвестно, отменена ли заявка: проверьте ещё раз</string>
+
+    <!-- A new request: the action on the list and the catalog's title (docs/features/requests.md#new-request) -->
+    <string name="requests_new">Новая заявка</string>
+    <string name="requests_catalog_empty_title">Заявок пока нет</string>
+    <string name="requests_catalog_empty_text">My ITMO сейчас не предлагает заявок, которые можно подать</string>
+    <!-- A template the app does not file itself: its row opens the template on my.itmo.ru (for screen readers) -->
+    <string name="requests_catalog_on_website">Откроется сайт My ITMO</string>
+    <!-- The catalog's search field and what it finds (docs/features/requests.md#new-request) -->
+    <string name="requests_catalog_search_hint">Поиск заявки</string>
+    <string name="requests_catalog_search_clear">Очистить поиск</string>
+    <string name="requests_catalog_search_empty_title">Ничего не найдено</string>
+    <string name="requests_catalog_search_empty_text">Проверьте начало слов или найдите заявку в списке категорий</string>
+    <!-- A category's header: its number of templates and, for screen readers, whether it is unfolded -->
+    <plurals name="requests_catalog_count">
+        <item quantity="one">%1$d заявка</item>
+        <item quantity="few">%1$d заявки</item>
+        <item quantity="many">%1$d заявок</item>
+        <item quantity="other">%1$d заявки</item>
+    </plurals>
+    <string name="requests_catalog_group_expanded">развёрнуто</string>
+    <string name="requests_catalog_group_collapsed">свёрнуто</string>
+
+    <!-- The native form (docs/features/requests.md#form) -->
+    <string name="requests_form_units">Обрабатывает: %1$s</string>
+    <string name="requests_form_next">Далее</string>
+    <string name="requests_form_pick">Выбрать</string>
+    <string name="requests_form_clear">Очистить</string>
+    <string name="requests_form_done">Готово</string>
+    <string name="requests_form_required">Заполните поле</string>
+    <string name="requests_form_number">Введите число</string>
+    <string name="requests_form_options_loading">Загружаем варианты…</string>
+    <string name="requests_form_options_failed">Не удалось загрузить варианты. Нажмите, чтобы повторить</string>
+    <string name="requests_form_options_empty">Нет вариантов</string>
+    <string name="requests_form_sync_failed">Не удалось обновить форму</string>
+    <string name="requests_form_rejected">My ITMO не принял заявку: проверьте поля</string>
+    <!-- My ITMO does not take the request now and gave no reason -->
+    <string name="requests_form_closed_title">Сейчас эту заявку не подать</string>
+    <string name="requests_form_closed_text">My ITMO пока не принимает эту заявку</string>
+    <!-- The form has fields the app does not fill -->
+    <string name="requests_form_website_title">Эта заявка подаётся в My ITMO</string>
+    <string name="requests_form_website_text">Её форму можно заполнить только на сайте</string>
+    <string name="requests_form_website_open">Открыть My ITMO</string>
+
+    <!-- A file field (docs/features/requests.md#files): the pick action and its two sources, the picked file's
+         actions, its upload, the app's own size limit (MB) and the size of a file -->
+    <string name="requests_form_file_pick">Прикрепить файл</string>
+    <string name="requests_form_file_document">Документ</string>
+    <string name="requests_form_file_photo">Фото из галереи</string>
+    <string name="requests_form_file_replace">Заменить</string>
+    <string name="requests_form_file_remove">Удалить файл</string>
+    <string name="requests_form_file_uploading">Загружаем…</string>
+    <string name="requests_form_file_too_large">Файл больше %1$d МБ: выберите другой</string>
+    <string name="requests_form_file_kb">%1$d\u00A0КБ</string>
+    <string name="requests_form_file_mb">%1$d,%2$d\u00A0МБ</string>
+    <!-- Repeatable blocks (`multiple_field`): add one more named after the field, remove a numbered one -->
+    <string name="requests_form_block_add">Добавить «%1$s»</string>
+    <string name="requests_form_block_remove">Удалить «%1$s»</string>
+    <!-- A searchable dictionary's picker: My ITMO searches as one types -->
+    <string name="requests_form_search_hint">Поиск</string>
+    <string name="requests_form_search_clear">Очистить поиск</string>
+    <string name="requests_form_search_start">Начните вводить, чтобы найти</string>
+    <string name="requests_form_search_empty">Ничего не найдено</string>
+    <!-- Files My ITMO attaches to a template (samples, instructions), and a file attached to a filed request -->
+    <string name="requests_form_attachments">Файлы к заявке</string>
+    <string name="requests_form_attachment">Образец или инструкция</string>
+    <string name="requests_file_attached">Приложенный файл</string>
+
+    <!-- The confirmation before the one submit -->
+    <string name="requests_confirm_title">Проверьте заявку</string>
+    <string name="requests_confirm_edit">Изменить</string>
+    <string name="requests_confirm_send">Отправить</string>
+
+    <!-- After the submit -->
+    <string name="requests_done_title">Заявка отправлена</string>
+    <string name="requests_done_text">Она уже в списке заявок: там появятся её статус и ответ подразделения</string>
+    <string name="requests_done_lost_text">My ITMO не ответил вовремя, но заявка появилась в списке</string>
+    <string name="requests_done_to_list">К заявкам</string>
+    <!-- The answer was lost and the list has no new request of the template -->
+    <string name="requests_missing_title">Заявки нет в списке</string>
+    <string name="requests_missing_text">My ITMO не ответил, и новой заявки в списке нет. Проверьте ещё раз или вернитесь к заявке, чтобы отправить её снова</string>
+    <string name="requests_missing_back">Вернуться к заявке</string>
+    <!-- The answer was lost and the list did not load: nobody can tell -->
+    <string name="requests_unknown_title">Неизвестно, ушла ли заявка</string>
+    <string name="requests_unknown_text">My ITMO не ответил, а список заявок не загрузился. Не отправляйте заявку снова, пока не проверите список</string>
+    <string name="requests_check_again">Проверить ещё раз</string>
+    <!-- A status change of an own request (docs/features/requests.md#bell-and-notification): the notification's text
+         under the request's name, with my.itmo's new status label, and its lock-screen title, which names neither -->
+    <string name="requests_notification_status">Новый статус: %1$s</string>
+    <string name="requests_notification_public">Статус заявки изменился</string>
+</resources>

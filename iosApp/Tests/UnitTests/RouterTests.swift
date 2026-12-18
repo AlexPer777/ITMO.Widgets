@@ -288,6 +288,22 @@ final class RouterTests: XCTestCase {
         XCTAssertNil(router.sheet, "a screen closes the sheet it was opened from")
     }
 
+    /// `К заявкам` after a filed request closes the form and the catalog under it, back to the list.
+    func testCloseRemovesTheScreenAndEverythingPushedOverIt() {
+        let router = readyRouter()
+        router.selectedTab = .profile
+        let list = ShellDestination(AppRoutes.Requests.shared)
+        router.open(list.route)
+        router.open(AppRoutes.RequestCatalog.shared)
+        router.open(AppRoutes.RequestForm(templateId: 2706))
+
+        XCTAssertTrue(router.close(AppRoutes.RequestCatalog.shared))
+
+        XCTAssertEqual(router.path(of: .profile), [list])
+        XCTAssertFalse(router.close(AppRoutes.RequestCatalog.shared), "a screen the tab does not show")
+        XCTAssertEqual(router.path(of: .profile), [list])
+    }
+
     /// The campus map takes the whole screen: the shell drops the pass accessory and the demo banner under it.
     func testTheCampusMapIsFullScreenWhileOnTop() {
         let router = readyRouter()
@@ -487,6 +503,8 @@ final class RouterTests: XCTestCase {
             ("https://route/qr_pass", nil),
             ("itmowidgets://route/lesson", EntryRoute(tab: .schedule)),
             ("itmowidgets://route/lesson?args=broken", EntryRoute(tab: .schedule)),
+            ("itmowidgets://route/room", EntryRoute(tab: .schedule)),
+            ("itmowidgets://route/room?args=broken", EntryRoute(tab: .schedule)),
             ("itmowidgets://route/sport?lesson=42", sportEntry(42, predicted: false)),
             ("itmowidgets://route/sport?lesson=42&predicted=1", sportEntry(42, predicted: true)),
             ("itmowidgets://route/sport?lesson=x", EntryRoute(tab: .sport)),
@@ -553,6 +571,22 @@ final class RouterTests: XCTestCase {
 
         XCTAssertEqual(route.tab, AppTab.schedule)
         XCTAssertEqual((route.overlay as? AppRoutes.LessonDetails)?.args, args)
+    }
+
+    /// A widget's room booking carries its place as `LessonDetailsArgs` JSON: the map opens on the room over the schedule.
+    func testAWidgetsRoomBookingUrlOpensTheMapOnItsRoom() throws {
+        let place = LessonDetailsArgs(
+            pairId: -900_001, date: "2026-12-16", subjectName: "Переговорная", typeId: -2, format: "", start: "12:00",
+            end: "14:00", teacherFio: nil, teacherIsu: nil, room: "1410", building: "Кронверкский пр., 49", buildingId: nil,
+            mainBuildingId: nil, note: nil, zoomUrl: nil, zoomPassword: nil, zoomInfo: nil, flowName: nil, subjectId: nil
+        )
+        let json = EntryRouteParser.shared.lessonJson(args: place)
+        let url = try XCTUnwrap(URL(string: "itmowidgets://route/room?args=\(WidgetRoute.base64URL(Data(json.utf8)))"))
+
+        let route = try XCTUnwrap(RouteURL.entryRoute(url: url))
+
+        XCTAssertEqual(route.tab, AppTab.schedule)
+        XCTAssertEqual((route.overlay as? AppRoutes.CampusMap)?.args, CampusMapArgs(lesson: place, route: false))
     }
 
     private func sportEntry(_ lesson: Int64, predicted: Bool) -> EntryRoute? {
@@ -688,8 +722,20 @@ final class RouterTests: XCTestCase {
             (AppRoutes.LessonDetails(args: lesson), .swiftUISheet),
             (AppRoutes.PendingSportDetails(args: pendingSport), .swiftUISheet),
             (AppRoutes.CampusMap(args: CampusMapArgs(lesson: lesson, route: true)), .fullScreen),
+            (
+                AppRoutes.RoomBookingForm(
+                    args: RoomBookingFormArgs(isuRoomId: 262, title: "1419", building: "Building", level: 3, date: "2026-12-16")
+                ),
+                .swiftUISheet
+            ),
             (AppRoutes.Dormitory.shared, .swiftUI),
             (AppRoutes.Tuition.shared, .swiftUI),
+            (AppRoutes.Scholarship.shared, .swiftUI),
+            (AppRoutes.RoomBookings.shared, .swiftUI),
+            (AppRoutes.Requests.shared, .swiftUI),
+            (AppRoutes.RequestDetails(requestId: 1004), .swiftUISheet),
+            (AppRoutes.RequestCatalog.shared, .swiftUI),
+            (AppRoutes.RequestForm(templateId: 2706), .swiftUI),
             (AppRoutes.Isu.shared, .swiftUI),
             (AppRoutes.IsuMessages.shared, .swiftUI),
             (AppRoutes.ReportReview(args: teacher, reviewId: "review-1"), .swiftUISheet),

@@ -128,9 +128,10 @@ before clearing credentials.
 | `schedule_changes` | `Изменения расписания` | the local schedule check |
 | `marks` | `Оценки` | the local mark check |
 | `dormitory_payments` | `Общежитие и оплата` | the local dormitory and payments check |
+| `requests` | `Заявки и справки` | the requests' part of the same check |
 | `moderation` | `Модерация ссылок и отзывов` | FCM |
 
-- All seven are at default importance, created on start (`AppNotificationChannels`). Android owns the permission,
+- All eight are at default importance, created on start (`AppNotificationChannels`). Android owns the permission,
   sound and per-channel visibility. The switches of «Уведомления» ([settings](../settings.md#notifications)) switch
   the checks themselves and, for the pushes, whether the device shows them; they never change a channel.
 - A denied notification permission suppresses only the visual alert, not sport automation already enabled or the
@@ -182,9 +183,10 @@ tag `marks`.
 
 ## Dormitory and payments
 
-Local: `PaymentsCheck` (`shared/core`, `core/payments/check`) runs the parts of the dormitory and the tuition
-(`PaymentsCheckPart`) and decides; rules in [dormitory](dormitory.md#background-check) and
-[tuition](finances.md#background-check). Channel and tag `dormitory_payments`.
+Local: `PaymentsCheck` (`shared/core`, `core/payments/check`) runs the parts of the dormitory, the tuition and the
+scholarship (`PaymentsCheckPart`) and decides; rules in [dormitory](dormitory.md#background-check),
+[tuition](finances.md#background-check) and [scholarship](finances.md#scholarship-bell-and-notification). Channel and
+tag `dormitory_payments`.
 
 - `Место предоставлено`: once per time the app first saw the stage (a stage that leaves and comes back is told
   again); text `Выберите дату заселения в My ITMO: время на выбор ограничено`.
@@ -193,12 +195,31 @@ Local: `PaymentsCheck` (`shared/core`, `core/payments/check`) runs the parts of 
   2026 · 1 000 ₽`, what is left to pay; the lock screen shows the title only (`publicTitle`). Both reminders of one
   Платёж share one id, so the due day's replaces the earlier one. Nothing for a Долг: an overdue Платёж has no
   reminder, `Нужно сделать` keeps it.
+- A new Выплата of the scholarship: `Стипендия зачислена`, text `25 ноября · 3 200 ₽`; the lock screen shows the title
+  only (`publicTitle`), so the amount never does. One notification per payment date; the first answer after sign-in or
+  an update is a baseline and posts nothing.
 - Each notice is handled at most once: the keys go to payments_notices.json in the no-backup directory (ids and
   dates, never a number or an amount, beside the time of each part's last request), cleared on sign-out. The switch
   `Общежитие и оплата` gates the posting only; a notice found with it off is handled without a post, so turning the
   switch back on brings no backlog (no old `Место предоставлено`, no reminder of an earlier day).
 - Nothing is shown 00:00-06:00 Moscow time; the first run after 06:00 posts what waited.
-- Taps: `ACTION_OPEN_DORMITORY` and `ACTION_OPEN_TUITION` open `Общежитие` or `Оплата обучения` over Сегодня.
+- Taps: `ACTION_OPEN_DORMITORY`, `ACTION_OPEN_TUITION` and `ACTION_OPEN_SCHOLARSHIP` open `Общежитие`, `Оплата
+  обучения` or `Стипендия` over Сегодня.
+- Without the permission the notices count as posted.
+
+## Requests
+
+Local: the requests' part (`RequestsCheckPart`, `feature-requests`) of the same `PaymentsCheck`; rules in
+[requests](requests.md#bell-and-notification). Channel and tag `requests`, with its own switch `Заявки и справки`
+(`PaymentsNotice.channel` picks the switch), so `Общежитие и оплата` off does not silence it, nor the other way round.
+
+- A status change of an own request: title the request's name, text `Новый статус: <my.itmo's label>`; the lock
+  screen shows `Статус заявки изменился` only (`publicTitle`). One id per request, so a newer status replaces the
+  older notification.
+- Handled once per bell event, in the same payments_notices.json; with the switch off it is handled unposted, so no
+  backlog follows. The quiet hours are those of the check.
+- Tap: `ACTION_OPEN_REQUEST` with `EXTRA_REQUEST` (iOS: `request` in `userInfo`) opens the request's sheet over
+  Сегодня; without a usable id `Заявки и справки` over Профиль.
 - Without the permission the notices count as posted.
 
 ## Moderation
@@ -244,3 +265,20 @@ See [iOS app](../ios.md#notifications) and
   off in the app (`disabledPushes` of session-v1.json, written by
   `SessionSnapshotSync`) are ignored and their switches hidden
   ([settings](../settings.md#notifications)).
+
+### iOS sport alert
+
+Backend sets the sport queue alert's `interruption-level`, `sound` and `apns-collapse-id`; the notification service
+only raises ([iOS app](../ios.md#notifications)).
+
+| Outcome of the attempt | Delivered |
+|---|---|
+| booked (`BOOKED`) | `Вы записаны на спорт`, `active`, default sound |
+| MyITMO's refusal (`REJECTED`, the calendar does not have the lesson) | `Не удалось записать на спорт`, `active`, default sound |
+| no decision (`FAILED`: `network`, `timeout`, `auth`, `myitmo_error`; no ITMO.ID token) | Backend's alert at Backend's level; a passive one without a sound |
+| full (`FULL`), booked already, ended or malformed (`SKIPPED`) | dropped: Backend's alert as sent until the filtering entitlement |
+| the extension's time ran out | the booking or refusal if MyITMO answered, else Backend's alert at its level |
+
+A Backend that sends the attempt `time-sensitive` keeps every attempt loud; one that sends it `passive` leaves the
+attempts that decided nothing as quiet cards, one per entry by `apns-collapse-id`, and only the outcome alerts.
+The outcome is `active`, not Time Sensitive: a banner with a sound that respects a Focus and Scheduled Summary.

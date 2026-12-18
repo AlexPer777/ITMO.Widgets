@@ -75,6 +75,21 @@ class EntryRouteParserTest {
     }
 
     @Test
+    fun aRequestNotificationOpensItsSheetOverTodayAndWithoutAnIdTheRequests() {
+        assertEquals(
+            EntryRoute(AppTab.HOME, overlay = AppRoutes.RequestDetails(5004)),
+            EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_REQUEST, request = 5004),
+        )
+        listOf(null, 0L, -1L).forEach { request ->
+            assertEquals(
+                EntryRoute(AppTab.ME, overlay = AppRoutes.Requests),
+                EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_REQUEST, request = request),
+                "$request",
+            )
+        }
+    }
+
+    @Test
     fun aSubjectRouteWithoutValidArgumentsOpensOnlyTheRecordbook() {
         listOf(null, SUBJECT.copy(entryId = 0), SUBJECT.copy(studyYear = "2026")).forEach { subject ->
             assertEquals(
@@ -82,6 +97,24 @@ class EntryRouteParserTest {
                 parse(AppEntryIntents.ACTION_OPEN_RECORDBOOK_SUBJECT, subject = subject),
                 subject.toString()
             )
+        }
+    }
+
+    @Test
+    fun aRoomBookingRowOpensTheMapOnItsRoomAndWithoutAPlaceOnlyTheSchedule() {
+        val place = LessonDetailsArgs(
+            pairId = -9702, date = "2026-12-18", subjectName = "Переговорная", typeId = -2, format = "",
+            start = "12:00", end = "14:00", teacherFio = null, teacherIsu = null, room = "1410",
+            building = "Кронверкский пр., 49", buildingId = null, mainBuildingId = null, note = null, zoomUrl = null,
+            zoomPassword = null, zoomInfo = null,
+        )
+
+        assertEquals(
+            EntryRoute(AppTab.SCHEDULE, overlay = AppRoutes.CampusMap(CampusMapArgs(place))),
+            EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_ROOM, lesson = EntryRouteParser.lessonJson(place))
+        )
+        listOf(null, "{broken").forEach { json ->
+            assertEquals(EntryRoute(AppTab.SCHEDULE), EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_ROOM, lesson = json))
         }
     }
 

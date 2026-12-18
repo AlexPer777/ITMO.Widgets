@@ -5,35 +5,39 @@ import XCTest
 @testable import ITMOWidgets
 
 /// The bell's sheet over Сегодня at its tall height, on the shared `BellUiState` of `TodaySamples`: new events with
-/// their dots, nothing new, empty, and the events of the check `Общежитие и оплата`.
+/// their dots, nothing new, empty, the events of the check `Общежитие и оплата` and a request's status change.
 @MainActor
 final class BellSheetSnapshotTests: XCTestCase {
     private let samples = TodaySamples.shared
 
     func testNew() {
-        assertBell(samples.BellNew, named: "new")
+        assertBell(samples.BellNew, named: "new", appearances: .largeText)
     }
 
     func testNothingNew() {
-        assertBell(samples.BellRead, named: "read", appearances: [.light, .dark])
+        assertBell(samples.BellRead, named: "read")
     }
 
     func testEmpty() {
-        assertBell(samples.BellEmpty, named: "empty", appearances: [.light, .dark])
+        assertBell(samples.BellEmpty, named: "empty")
     }
 
     func testDormitoryPayments() {
-        assertBell(samples.BellDormitoryPayments, named: "dormitory-payments", appearances: [.light, .dark])
+        assertBell(samples.BellDormitoryPayments, named: "dormitory-payments")
+    }
+
+    func testRequests() {
+        assertBell(samples.BellRequests, named: "requests")
     }
 
     func testBirthdayQuestion() {
-        assertBell(samples.BellBirthdayQuestion, named: "birthday-question", appearances: [.light, .dark])
+        assertBell(samples.BellBirthdayQuestion, named: "birthday-question")
     }
 
     private func assertBell(
         _ state: BellUiState,
         named name: String,
-        appearances: [SnapshotAppearance] = SnapshotAppearance.all,
+        appearances: [SnapshotAppearance] = .standard,
         file: StaticString = #filePath,
         testName: String = #function,
         line: UInt = #line

@@ -26,9 +26,14 @@
 # - Snapshots (swift-snapshot-testing): the test process gets SNAPSHOT_TESTING_RECORD (all with --record, never
 #   with --ci, else unset: the library records a missing reference and fails the test) and SNAPSHOT_ARTIFACTS =
 #   iosApp/build/snapshot-artifacts (failure images, emptied before each run) through xcodebuild's TEST_RUNNER_ prefix.
+# - Every test has an execution time allowance (xcodebuild -test-timeouts-enabled): 2 minutes in the default run and
+#   --only (the slowest unit or snapshot test takes about 15 s on the CI runner), 10 minutes in `ui` (the slowest UI
+#   test about 2.5 minutes). A test that runs longer fails as timed out, so a hang never stalls the run.
 # - kn: Gradle on the same simulator, with --continue: a failing module does not hide the rest.
 # - sim: the simulator scripts/ios/screenshots.sh drives between runs; prints only the UDID on stdout.
-# - --ci: CI=true; deletes the simulator at the end.
+# - --ci: CI=true; deletes the simulator at the end; links the Kotlin framework with Gradle before xcodebuild and
+#   stops the daemon (the runner has 7 GB); during build-for-testing prints the load, the swap and the heaviest
+#   processes every 5 minutes.
 # - The last line of a finished run is `test.sh: ios[-only|-ui|-kn|-build] PASS|FAIL <secs>s <sha7>[+dirty]`.
 # - Exit code: 0 pass, 1 fail, 2 refused (usage).
 
@@ -196,8 +201,25 @@ wait_for_notification_server() {
     2>&1 | tail -n 20 >&2
 }
 
+# Xcode prints a script phase's output only when the phase ends, so while Gradle builds the Kotlin framework the log
+# is silent and a stalled CI build looks the same as a slow one. With --ci, every 5 minutes of the build say the load,
+# the swap in use and the heaviest processes (docs/testing.md, iOS test timeouts).
+build_heartbeat() {
+  local napper=""
+  trap '[ -n "$napper" ] && kill "$napper" 2> /dev/null; exit 0' TERM
+  while :; do
+    sleep 300 &
+    napper=$!
+    wait "$napper"
+    note "still building: load $(sysctl -n vm.loadavg | tr -d '{}' | xargs), swap $(sysctl -n vm.swapusage | xargs)"
+    ps -Ao pcpu,pmem,rss,etime,command -r | head -n 6 | cut -c 1-180 >&2
+  done
+}
+
 run_xcode() { # label
   local results="iosApp/build/test-results" artifacts="$root/iosApp/build/snapshot-artifacts" bundle label=$1 class
+  local allowance=120
+  [ "$mode" = ui ] && allowance=600
   local -a test_args=()
   case "$mode" in
     all) test_args=("-skip-testing:UITests") ;;
@@ -233,8 +255,25 @@ run_xcode() { # label
     -derivedDataPath iosApp/build/DerivedData
     ITMO_BUILD_CHANNEL=custom
   )
+  # The CI runner has 7 GB and no swap. Inside xcodebuild the Gradle build of the Kotlin framework runs next to the
+  # compilation of the Swift packages, and the runner has frozen there until the job's time limit (#737). With --ci
+  # the framework is linked first and the Gradle daemon stopped, so the two take turns; the script phase of the
+  # Xcode build then finds it up to date. It also puts Gradle's output into the log as it goes.
+  if [ "$ci" -eq 1 ]; then
+    note "./gradlew :shared:ios:linkDebugFrameworkIosSimulatorArm64"
+    ./gradlew :shared:ios:linkDebugFrameworkIosSimulatorArm64 || return 1
+    ./gradlew --stop > /dev/null
+  fi
   note "xcodebuild build-for-testing for $sim_name"
-  xcodebuild "${xcode_args[@]}" build-for-testing || return 1
+  local heartbeat="" build_rc
+  if [ "$ci" -eq 1 ]; then
+    build_heartbeat &
+    heartbeat=$!
+  fi
+  xcodebuild "${xcode_args[@]}" build-for-testing
+  build_rc=$?
+  [ -z "$heartbeat" ] || kill "$heartbeat" 2> /dev/null
+  [ "$build_rc" -eq 0 ] || return 1
   [ "$mode" != build ] || return 0
   if [ "$mode" = ui ]; then
     xcrun simctl bootstatus "$udid" -b > /dev/null || return 1
@@ -242,8 +281,14 @@ run_xcode() { # label
     # iOS keeps a notification answer until the app is deleted: every UI run starts unasked.
     xcrun simctl uninstall "$udid" dev.alllexey.itmowidgets 2> /dev/null
   fi
-  note "xcodebuild test-without-building on $sim_name ${test_args[*]:-}"
-  xcodebuild "${xcode_args[@]}" -resultBundlePath "$bundle" ${test_args[@]+"${test_args[@]}"} test-without-building
+  # A hung test fails after the allowance instead of stalling the run (docs/testing.md, iOS test timeouts).
+  test_args+=(
+    -test-timeouts-enabled YES
+    -default-test-execution-time-allowance "$allowance"
+    -maximum-test-execution-time-allowance "$allowance"
+  )
+  note "xcodebuild test-without-building on $sim_name ${test_args[*]}"
+  xcodebuild "${xcode_args[@]}" -resultBundlePath "$bundle" "${test_args[@]}" test-without-building
 }
 
 run_kn() {

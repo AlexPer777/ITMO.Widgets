@@ -7,6 +7,7 @@ import dev.alllexey.itmowidgets.core.text.UiTextResolver
 import dev.alllexey.itmowidgets.feature.auth.di.accountIosModule
 import dev.alllexey.itmowidgets.feature.auth.di.authDataModule
 import dev.alllexey.itmowidgets.feature.auth.di.authModule
+import dev.alllexey.itmowidgets.feature.booking.di.bookingModule
 import dev.alllexey.itmowidgets.feature.connections.di.connectionsDataModule
 import dev.alllexey.itmowidgets.feature.me.di.moderationNoticesModule
 import dev.alllexey.itmowidgets.feature.connections.di.connectionsIosModule
@@ -26,6 +27,7 @@ import dev.alllexey.itmowidgets.feature.qr.di.qrIosModule
 import dev.alllexey.itmowidgets.feature.qr.di.qrModule
 import dev.alllexey.itmowidgets.feature.recordbook.di.recordbookIosModule
 import dev.alllexey.itmowidgets.feature.recordbook.di.recordbookModule
+import dev.alllexey.itmowidgets.feature.requests.di.requestsModule
 import dev.alllexey.itmowidgets.feature.resources.di.resourcesIosModule
 import dev.alllexey.itmowidgets.feature.resources.di.resourcesModule
 import dev.alllexey.itmowidgets.feature.reviews.di.reviewsIosModule
@@ -63,8 +65,8 @@ object IosKoinModules {
         iosCoreModule(platform, academicDate = academicDate),
         // The shared session and demo switch on their iOS ports.
         authDataModule, accountIosModule,
-        // The QR pass screen and the App Group snapshot of the QR widget.
-        qrModule, qrIosModule,
+        // The QR pass screen, the App Group snapshot of the QR widget and its refresh step while one is placed.
+        qrModule, qrIosModule(platform),
         // The sign-in and first-run screens with the first-run flag.
         authModule, onboardingDataModule, onboardingModule,
         // The SwiftUI settings and diagnostics over the shared pages; the sign-in and first-run screens write the same
@@ -113,7 +115,11 @@ object IosKoinModules {
         dormitoryModule,
         // The Договоры об обучении from my.itmo with their stored answer and the row in Профиль.
         financesModule,
+        // The own room bookings from my.itmo with their stored answer and the row in Профиль.
+        bookingModule,
         // The check `Общежитие и оплата` over both parts above, with its iOS notifier and refresh step.
         paymentsCheckIosModule,
+        // The own Заявки from my.itmo with their stored answer and the row in Профиль.
+        requestsModule,
     )
 }

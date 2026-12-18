@@ -107,6 +107,8 @@ class NotificationTapRoutesTest {
             NotificationDestination.Connection("conn-1"),
             NotificationDestination.Dormitory,
             NotificationDestination.Tuition,
+            NotificationDestination.Scholarship,
+            NotificationDestination.Request(5004),
             NotificationDestination.SubjectLinks(links),
         )
 
@@ -142,6 +144,10 @@ class NotificationTapRoutesTest {
         assertEquals(
             mapOf("action" to AppEntryIntents.ACTION_OPEN_CONNECTION, "connection" to "conn-1"),
             NotificationTapRoutes.userInfoOf(NotificationDestination.Connection("conn-1")),
+        )
+        assertEquals(
+            mapOf("action" to AppEntryIntents.ACTION_OPEN_REQUEST, "request" to "5004"),
+            NotificationTapRoutes.userInfoOf(NotificationDestination.Request(5004)),
         )
     }
 
@@ -217,6 +223,8 @@ class NotificationTapRoutesTest {
         is NotificationDestination.Connection -> EntryRoute(AppTab.ME, overlay = AppRoutes.Connection(destination.id))
         NotificationDestination.Dormitory -> EntryRoute(AppTab.HOME, overlay = AppRoutes.Dormitory)
         NotificationDestination.Tuition -> EntryRoute(AppTab.HOME, overlay = AppRoutes.Tuition)
+        NotificationDestination.Scholarship -> EntryRoute(AppTab.HOME, overlay = AppRoutes.Scholarship)
+        is NotificationDestination.Request -> EntryRoute(AppTab.HOME, overlay = AppRoutes.RequestDetails(destination.id))
         is NotificationDestination.SubjectLinks -> EntryRoute(AppTab.RECORDBOOK, overlay = AppRoutes.SubjectLinks(destination.args))
     }
 
@@ -235,6 +243,8 @@ class NotificationTapRoutesTest {
             EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_CONNECTION, connection = destination.id)
         NotificationDestination.Dormitory -> EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_DORMITORY)
         NotificationDestination.Tuition -> EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_TUITION)
+        NotificationDestination.Scholarship -> EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_SCHOLARSHIP)
+        is NotificationDestination.Request -> EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_REQUEST, request = destination.id)
         is NotificationDestination.SubjectLinks ->
             EntryRouteParser.parse(AppEntryIntents.ACTION_OPEN_SUBJECT_LINKS, links = destination.args)
     }

@@ -34,6 +34,13 @@ internal class TodayScreenOverlapPreview {
     fun TodayScreen() = TodayPreview(TodaySamples.Overlap)
 }
 
+/** Own room bookings among the lessons: the hero skips the agreed one, the evening one waits for approval. */
+internal class TodayScreenBookingsPreview {
+    @Preview(name = "bookings")
+    @Composable
+    fun TodayScreen() = TodayPreview(TodaySamples.Bookings)
+}
+
 internal class TodayScreenFeedPreview {
     @Preview(name = "feed")
     @Composable
@@ -108,6 +115,13 @@ internal class TodayScreenEveningPreview {
     @Preview(name = "evening")
     @Composable
     fun TodayScreen() = TodayPreview(TodaySamples.at("19:40", todos = listOf(TodaySamples.BarsTodo)))
+}
+
+/** The sport debt in `Нужно сделать` after the day. */
+internal class TodayScreenSportDebtPreview {
+    @Preview(name = "sportDebt")
+    @Composable
+    fun TodayScreen() = TodayPreview(TodaySamples.at("19:40", todos = listOf(TodaySamples.SportDebtTodo)))
 }
 
 internal class TodayScreenStalePreview {

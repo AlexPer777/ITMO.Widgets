@@ -14,6 +14,8 @@ data class LocalSettings(
     val qrWidget: QrWidgetSettings = QrWidgetSettings(),
     val sport: SportDisplaySettings = SportDisplaySettings(),
     val showSportAutoSign: Boolean = true,
+    /** `Брони аудиторий`: the own room bookings as rows of the own schedule and its widgets. */
+    val showRoomBookings: Boolean = true,
     val scheduleChangesEnabled: Boolean = true,
     val myItmoMarksEnabled: Boolean = true,
     /** Null until the account's first BARS answer: the switch is hidden then. */
@@ -32,6 +34,8 @@ data class LocalSettings(
     val disabledPushes: Set<String> = emptySet(),
     /** `Общежитие и оплата`: the notifications of the dormitory and payments check, which runs either way. */
     val dormitoryPaymentsEnabled: Boolean = true,
+    /** `Заявки и справки`: the notifications of a request's status change, a part of the same check. */
+    val requestsEnabled: Boolean = true,
 )
 
 /** Stored as `hide*` to preserve the existing preference keys. */
@@ -82,6 +86,8 @@ interface SettingsRepository {
 
     suspend fun setScheduleSportAutoSignEnabled(enabled: Boolean)
 
+    suspend fun setScheduleRoomBookingsEnabled(enabled: Boolean)
+
     suspend fun setBackgroundWorkHintShown()
 
     suspend fun setQrTileAdded(added: Boolean)
@@ -91,6 +97,9 @@ interface SettingsRepository {
 
     /** `Общежитие и оплата`: only its notifications; the check keeps the bell and `Нужно сделать` fresh either way. */
     suspend fun setDormitoryPaymentsEnabled(enabled: Boolean)
+
+    /** `Заявки и справки`: only its notifications; the check keeps the bell fresh either way. */
+    suspend fun setRequestsEnabled(enabled: Boolean)
 
     /** Changes the stored appearance from its current value in one write. */
     suspend fun updateTheme(change: (ThemeSpec) -> ThemeSpec)

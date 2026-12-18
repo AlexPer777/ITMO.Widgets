@@ -41,7 +41,9 @@ strings from `:shared:compose-strings` only, so its iOS klib has no Compose
 | `:shared:feature-map` | Campus map: plan data, room mapping, the indoor router and trip planner |
 | `:shared:feature-messages` | ISU messages over core's `IsuWebClient`: the inbox and archive, attachments; bodies through core's `SafeHtml` |
 | `:shared:feature-dormitory` | The dormitory from my.itmo: Этап общежития, assigned dormitory, settlement documents, the Договор найма and its Платежи (over `core/payments`), the stored answer, the Профиль row |
-| `:shared:feature-finances` | Finances from my.itmo: the Договоры об обучении and their Платежи (over `core/payments`), the stored answer, the Профиль row; later the scholarship |
+| `:shared:feature-finances` | Finances from my.itmo: the Договоры об обучении and their Платежи (over `core/payments`), the scholarship's Выплаты and assigned scholarships, the stored answers, the Профиль rows |
+| `:shared:feature-booking` | Room booking from my.itmo: the own room bookings, upcoming and past, the stored answer, the Профиль row, booking and cancelling (`RoomBookingGateway`) |
+| `:shared:feature-requests` | The own Заявки from my.itmo with their statuses, the stored answer, the Профиль row with the open count, a request's sheet with its fields and print files |
 | `:shared:feature-home` | Сегодня and the bell over every feature's `DayLessonsGateway`, `TodayTodoSource`s and `BellSource`s |
 | `:shared:feature-qr` | QR pass, its cache and widget state |
 | `:shared:feature-recordbook` | Record book, BARS overlay, subject page, marks tracking, sheet scores |
@@ -85,7 +87,8 @@ under `dev.alllexey.itmowidgets`. Dependencies point inward:
 Not every feature has every layer. A contract two features share lives in
 `:shared:core` (`core/<topic>`); the feature that owns the data implements it.
 For example, the sport tab and recordbook share `SportScoreSummary` in
-`core/sport` for the credited total and whether it meets the goal.
+`core/sport` for the credited total and whether it meets the goal, and the campus
+map books rooms through `core/booking/RoomBookingGateway`, which `:shared:feature-booking` implements.
 Wire types of MyItmoApi and the Backend client stop in `data`.
 
 ### Screen state and events
@@ -156,7 +159,13 @@ allow it.
   composition or lifecycle effects: the first load runs in the view model and
   revalidation waits for `AppForeground` (`core/platform`). The bar and the demo
   banner lie under `NavDisplay`: tab roots end above them, pushed screens cover
-  them. Transitions and the predictive Back are the shell's (`ShellMotion.kt`,
+  them. On an expanded window the tabs are on a rail at the start instead and the roots end after it
+  (`LocalTabChromeWidth`); the shell reads `currentWindowAdaptiveInfo` once and provides the plain
+  `LocalWindowLayout` to every screen ([ADR 0045](adr/0045-adaptive-layout.md)). Where the rail is, `PaneSceneStrategy`
+  (`ShellPanes.kt`) shows a list and the screen it opened side by side, by the `paneRole` each key declares
+  (`AppRoute.paneRole`, `PaneRole`); the back stack keeps one shape at every width, so folding only changes how it is
+  drawn. Each entry gets a navigator scoped to it (`Nav3AppNavigator.from`): a screen opened from the first pane
+  replaces the second instead of stacking on it (`ShellBackStack.open(route, from)`). Transitions and the predictive Back are the shell's (`ShellMotion.kt`,
   `ShellBack.kt`). Only `LoginActivity`, `BarsLoginActivity` and
   `SpoilerCropActivity` are separate activities (`app/shell/ActivityRoutes.kt`).
 - **iOS.** `iosApp/Sources/App/Router/AppRouter.swift` keeps a SwiftUI
@@ -206,7 +215,11 @@ never enforces privacy on its behalf.
 | Settings and flags | One DataStore file, `app_preferences`, read through per-concern stores in `core/storage` (`AppearancePreferences`, `WidgetSettingsPreferences`, ...) built on `DataStorePreferences` |
 | Tokens, the BARS session and the Wi-Fi password | `SecureStore`: `FileSecureStore` on Android (files in `noBackupFilesDir` sealed with an Android Keystore key), `KeychainSecureStore` on iOS |
 | Caches and feature state (schedule cache, QR cache, found changes, marks, queue results, sheet scores, calendar sync, links) | JSON files under `AppDirectories` written with `AtomicTextFile`; device-only state is excluded from backup |
-| Dormitory and tuition answers, their bell events, the payments check's notices | No-backup JSON files written with `AtomicTextFile`: dormitory/state.json, finances/tuition.json, dormitory_bell.json, tuition_bell.json, payments_notices.json (the handled notice keys and each part's last request); all cleared on sign-out |
+| Room bookings | A no-backup JSON file written with `AtomicTextFile`: booking/bookings.json; cleared on sign-out |
+| Dormitory, tuition and scholarship answers, their bell events, the requests' bell events, the payments check's notices | No-backup JSON files written with `AtomicTextFile`: dormitory/state.json, finances/tuition.json, finances/scholarship.json, dormitory_bell.json, tuition_bell.json, scholarship_bell.json, requests_bell.json, payments_notices.json (the handled notice keys and each part's last request); all cleared on sign-out |
+| The own Заявки | A no-backup JSON file written with `AtomicTextFile`: requests/requests.json; cleared on sign-out |
+| The sport debt | A no-backup JSON file written with `AtomicTextFile` (`SportDebtStore`): sport_debt.json, the last debt answer for Сегодня; never written in the demo; cleared on sign-out |
+| Opened files (ISU message attachments, request print files) | core's `AttachmentFiles`, one folder per feature in the cache (Android `cacheDir/isu-files` and `cacheDir/request-files`, shared through the app's `FileProvider`; iOS `tmp/isu-files` and `tmp/request-files`), never backed up; only the last opened file per folder; cleared on sign-out |
 | Widget snapshots | Android: `widgets/schedule_snapshot.json` and the QR state; iOS: JSON files in the App Group container that the widget extension reads |
 
 `SharedPreferences` is not used. Every store of user-scoped data implements
@@ -230,7 +243,7 @@ Widget data is shared, rendering is native.
   (`ScheduleTimelineWriter`, the QR pass snapshot); the extension only picks
   the entry for the moment.
 - **Background checks** (schedule changes, new marks, calendar sync, dormitory
-  and payments) implement `BackgroundCheck` (`core/work`). The check logic is
+  and payments with the requests' status changes as one of its parts) implement `BackgroundCheck` (`core/work`). The check logic is
   shared (`ScheduleChangesCheck`, `MarksCheck`, `PaymentsCheck` over the
   features' `PaymentsCheckPart`s); Android runs it from a WorkManager
   `CoroutineWorker` scheduled by `PeriodicCheckScheduler`, iOS from one

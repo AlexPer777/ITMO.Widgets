@@ -6,15 +6,178 @@ publication or deployment.
 
 ## Unreleased
 
+- `Стипендия` in Профиль on Android and iOS: like `Оплата обучения`, the row shows no amount, and it opens the
+  assigned scholarships with their periods and the payments by month with each month's total; a tap on a payment
+  unfolds what it was made of. Earlier academic years fold into `Прошлые годы`. Kept on the phone for offline; the
+  masked bank account my.itmo sends is never kept or shown. The row is hidden for a student with no payment and no
+  assigned scholarship. The demo shows a few fictional months (#591) ([docs](docs/features/finances.md#scholarship)).
+- A new scholarship payment reaches the bell and a notification of `Общежитие и оплата` (`Стипендия зачислена` with
+  the date and amount; the lock screen shows the title only), found by the background check once a day; the first
+  load only remembers the history. Android and iOS
+  ([docs](docs/features/finances.md#scholarship-bell-and-notification)).
+- For developers: route `AppRoutes.Scholarship`, entry action `ACTION_OPEN_SCHOLARSHIP`, `AppIcon.ACCOUNT_BALANCE`;
+  MyItmoApi 2.8.0 (`getScholarshipPayouts`, `getScholarshipAssignments`).
+
+- Sport queue on iOS: a booking or My ITMO's refusal now always alerts (a banner with a sound; it respects a Focus), even when
+  Backend sends the attempt as a passive notification; an attempt that decided nothing stays at the level Backend
+  sent, a passive one without a sound, so a later Backend can make those attempts quiet cards. When the extension's
+  time runs out after My ITMO answered, the booking or refusal is shown instead of `Освободилось место на занятии`
+  (#792) ([docs](docs/features/notifications.md#ios-sport-alert)).
+- Session on Android and iOS: while `Сдано N из M` shows in Зачётка, the hero also names the next exam or credit
+  from the own schedule under it, `Ближайший экзамен` with the subject, `пт, 15 января, 10:00 · 1229, Ломо` and
+  the consultation before it; a tap opens the subject. The subject page's `Баллы` lists that subject's exam or credit
+  ahead and its consultation, each opening the lesson sheet. The schedule is read ten weeks ahead in one request;
+  nothing is added when no exam is ahead. The demo has its three exams with consultations in the session (#590)
+  ([docs](docs/features/recordbook.md#next-exam)).
+- Every request of My ITMO's catalog is filed in the app on Android and iOS, not only the simple certificates:
+  file fields (a document or a photo, uploaded at once, with progress, retry, replace and remove, up to 25 MB),
+  repeatable blocks with their own errors, dictionaries searched as one types, several options, and the template's
+  own samples to download. Status requests (leave, expulsion, transfer) are native too, and their confirmation
+  leads with the full name. The separate v2 forms join the catalog by category and open my.itmo.ru. A request's
+  sheet opens an attached file and shows entered blocks. The upload, the blocks and the two downloads follow
+  the site's code and were not yet sent live ([docs](docs/features/requests.md#files)).
+- `Новая заявка` on Android and iOS is readable with My ITMO's long catalog: `Поиск заявки` on top finds a request
+  by the starts of the words of its name or category, in any order (`спр мест`), and shows each with its category;
+  without a query the screen opens with every category folded, `Заказ документов` first, each header showing how
+  many requests it has and unfolding its category in place. Long names take at most three lines
+  ([docs](docs/features/requests.md#new-request)).
+- Campus map on Android and iOS: `Забронировать` and the booking form for every room MyITMO lets the student book,
+  the classrooms of `Общий аудиторный фонд` and `Аудиторный фонд факультетов`, the conference and assembly halls as
+  well as the coworkings, so no room sends the student to my.itmo.ru any more; the days, the competing requests and
+  the participants follow each room's group and category. The demo books its halls and every third classroom in the
+  form too, and still sends nothing ([docs](docs/features/map.md#which-rooms-the-app-books)).
+- Спорт: a status area in `Моё` under the points ring on Android and iOS: `Попыток записи: 13 из 25` (in the error
+  tone when none are left or My ITMO does not allow sign-ups), the health group as My ITMO names it, and while there is
+  a debt `Долг: нужно 20 баллов`, whose sheet tells the points, the special attempts and that visits clear it. A part
+  My ITMO did not answer is hidden. The lesson sheet says under `Записаться` that signing up spends an attempt and how
+  many are left. A debt also puts `Закройте долг по физкультуре` into Сегодня's `Нужно сделать`, from the answer kept
+  by the Спорт tab, with no request of its own (#589) ([docs](docs/features/sport.md#screens)).
+- Own room bookings in the schedule, Сегодня and the schedule widgets on Android and iOS: a row of its day with the
+  room and the event, `ждёт согласования` until agreed, rejected and cancelled ones left out; never the next lesson
+  and not counted; a tap opens the room on the map. `Брони аудиторий` in Настройки -> Разделы turns the rows off
+  ([docs](docs/features/schedule.md#room-booking-rows)).
+- `Брони аудиторий` in Профиль on Android and iOS: the own room bookings from my.itmo, upcoming first with the
+  nearest on top, then the past and cancelled ones folded, each with its room, day and hours, event, organizer or
+  co-bookers and status; read-only, kept on the device for offline, a fixture in the demo
+  ([docs](docs/features/booking.md)).
+- iOS: a placed QR widget gets a new pass in the background: when iOS wakes the app, or the app opens, and the pass
+  is older than an hour, the app fetches it again, as Android's hourly refresh does, though iOS decides how often
+  that happens.
+- Профиль has `Заявки и справки` for every student: the own requests from My ITMO, newest first, with the date filed
+  and updated, My ITMO's own status and the office's comment in full, kept on the phone for offline. The row and the
+  screen title say how many requests are in work, counting every request whose status is not known to be final.
+  The demo shows four fictional requests. Android and iOS.
+- For developers: new module `:shared:feature-requests` and route `AppRoutes.Requests`.
+- A tap on a request opens its sheet: the status, the office's comment, the fields as entered (dates as dates, an
+  empty field as `Не заполнено`) and the request's files. A tap on `Заявление` or a ready document downloads it and
+  opens it in the system viewer, with a spinner while it loads and the reason when it fails. Opened files are kept
+  only in the cache, the last one at a time, and are removed on sign-out. The demo sheets have fictional fields and a
+  generated PDF. Android and iOS.
+- A status change of an own request reaches the bell and a notification without opening the app: the request's name
+  with My ITMO's status before and after (`Справка для военкомата`: `На рассмотрении` -> `Готова к выдаче`), and a
+  tap opens the request's sheet. The background check asks My ITMO every three hours while a request is in work,
+  otherwise once a day; the first load only remembers the statuses. New channel and switch `Заявки и справки` in
+  `Уведомления`. Nothing in the demo. Android and iOS ([docs](docs/features/requests.md#bell-and-notification)).
+- For developers: `AttachmentFiles` moved from `:shared:feature-messages` to core (`core.files`), one cache folder per
+  feature (`AttachmentFolder`); the FileProvider keeps `isu-files` and gains `request-files`. New route
+  `AppRoutes.RequestDetails`.
+- `Новая заявка` in `Заявки и справки`: six certificates are filed from a native form, in My ITMO's own names and
+  order. The form shows and hides fields as My ITMO says, fills in what My ITMO prefills, picks dates and options
+  natively, checks required fields and numbers, then shows the request once more before `Отправить`, which sends it
+  once. My ITMO's errors show under their fields, a refusal as My ITMO wrote it. When My ITMO does not answer, the
+  app reads the list again and says whether the request appeared, or that it cannot tell, and never sends again by
+  itself. A template My ITMO closed shows its reason; one with fields the app does not fill opens my.itmo.ru. The
+  demo fills the forms with fictional data and sends nothing. Android and iOS. For developers: routes
+  `AppRoutes.RequestCatalog` and `AppRoutes.RequestForm`, the kit's `MultiChoiceDialog`, iOS `AppRouter.close`.
+- A request in work can be cancelled from its sheet: `Отменить заявку` asks first, naming the request and saying it
+  cannot be undone, then withdraws it once and reads the list again. My ITMO's refusal shows as it wrote it; when My
+  ITMO does not answer, the app tells from the list whether the request is gone, or says it cannot tell, and never
+  cancels again by itself. The own cancellation is no bell event or notification. `Новая заявка` now lists every
+  template of My ITMO's catalog: the ones the app does not file itself open their page on my.itmo.ru, marked with
+  the open-in-new icon. The demo refuses the cancel and lists only the native templates. Android and iOS
+  ([docs](docs/features/requests.md#cancel)).
+- iOS: the QR widget's spoiler draws noise in the code's colours, as on Android, instead of the pass symbol with
+  its caption: random modules shaped like the code, a new pattern each hour, also on tinted and clear home screens.
 - iOS: the QR widget keeps showing the last loaded pass at any age, as on Android, instead of asking to refresh an
   hour after the pass sheet loaded it; `qr-pass-v1.json` gains `savedAt`, the pass's load time.
+- iOS: the QR widget comes in medium and large sizes as well, as Android's resizes: the code and its spoiler are a
+  square centred in the tile, and the large tile draws the signed-out and no-pass messages bigger.
+- iOS: the QR widget's spoiler can be your own picture, as on Android: `Изображение спойлера` in the pass settings
+  opens the photo picker and a square crop with rotate; `Сбросить изображение спойлера` brings the noise back. The
+  picture stays on the phone, survives sign-out as on Android, and shows in full colour; tinted and clear home
+  screens keep the noise.
 - Сегодня: the route button of a lesson names the building in short, `1506, Кронва`, like the lesson rows.
+- Campus map: the card of a room MyITMO lets students book shows the bookable days and the picked day from 08:00 to
+  23:00 in half hours, free and busy, with the free time in words; a new place chip `Можно забронировать` lists such
+  rooms. Other people's bookings reach the app only as busy times, never cached; in the general classrooms someone
+  else's booking that is not agreed yet leaves the time open, as on my.itmo.ru. Reads retry MyITMO's occasional
+  HTTP 500. The demo offers its coworkings and meeting rooms with made-up busy hours.
+- Campus map on Android and iOS: `Забронировать` on a coworking or meeting room, the quiet coworking included (MyITMO's
+  group of coworkings and meeting rooms), opens a form with the day, start and end, name, participants and phone
+  (prefilled from my.itmo); the app checks my.itmo.ru's rules before sending, says that staff will decide the booking,
+  names the room and time for a last check, sends once, and after a lost answer looks for the booking
+  in `bookings/my` instead of sending again. The card lists the student's own bookings of the room with
+  `Отменить бронь`, which `Брони аудиторий` now has too; every other room says it is booked on my.itmo.ru. The
+  demo refuses writes ([docs](docs/features/map.md#booking)).
 - Screenshots rendered in English or pre-reform Russian (`-Pshots.locale`) format dates in that language as well:
   the app language the shared formatters read now follows the capture's locale, so birthdays on Today read
   "Tomorrow, 8 September" instead of Russian month names.
 - Screenshot tests capture the shell and the five tab roots in three foldable windows (unfolded 840 x 700 dp, a flip
   phone's cover 360 x 374 dp and its tall inner screen 360 x 880 dp), and a shell test recreates it at a wider window
   and back with the tab and the back stack kept. The baselines show today's layouts, stretched on the unfolded screen.
+- Android, foldables: the ITMO.ID and BARS sign-in pages survive a fold or unfold (any activity recreation): the
+  page the user was on loads again instead of a blank screen (ITMO.ID) or a fresh sign-in page (BARS). The campus map
+  keeps its zoom and pan across recreation, and after process death also reopens the building, the floor and the
+  selected room instead of the lesson's room.
+- Android, foldables and tablets: on a window at least 840 dp wide and not phone-short (an unfolded book-style
+  foldable, a tablet) the tabs move from the bottom bar to a navigation rail at the start side, centred along its
+  height, with the demo banner under the content beside it; phones, in landscape too, and flip phones keep the
+  bar. The shell provides the window's size classes to every screen as a plain model (ADR 0045). The content
+  still stretches on a wide window.
+- Foldables and tablets: on a window wider than 640 dp the content of every tab and pushed screen is a centred column
+  of 640 dp beside the rail instead of stretching to the edges; the headers and the background still span the window,
+  the pagers (Расписание's weeks, Спорт, a Зачётка subject) still swipe from either edge, the campus map stays full
+  width with its search and bottom card capped, and `Оформление` fits five colours to a row there. On iOS the same cap applies to
+  the screens on the shared scrolling column and to `Оформление`'s colours (#724).
+- Android: two panes on an unfolded foldable or a tablet (where the rail is): a list (Зачётка, Расписание,
+  Профиль, `Настройки`, `Друзья`, a person's card, `Устройства`, `ИСУ`) sits beside a placeholder until something
+  is opened, then beside the screen it opened; Back closes the second pane first, folding turns the pair into a push
+  and unfolding pairs it again. Сегодня, Спорт, the campus map, the ITMO browser and the app update keep the whole
+  window ([design](docs/design.md#two-panes), [ADR 0045](docs/adr/0045-adaptive-layout.md)).
+- Android, flip phones and phones in landscape: on a window under 480 dp tall (a flip phone's cover screen, about
+  360 x 374 dp) the tab roots' header is 48 dp instead of 56 dp and scrolls away with the content, coming back on a
+  scroll down; the bottom bar shows its icons without labels at 48 dp instead of 64 dp (TalkBack still reads each
+  tab's name); the demo banner keeps to one line. On the cover screen the content of Сегодня under the demo banner
+  grows from 206 dp to 230 dp, 278 dp once the header has scrolled away. The `Пропуск` sheet fits the code to the
+  height left under the holder (down to 160 dp), so the whole code shows without scrolling there and on a phone in
+  landscape (ADR 0045, #728).
+- Android widgets: from Android 12 every widget declares its default cells (`targetCellWidth`/`Height`: the cards
+  and the day 4 x 4, the next lesson, the list and sport 4 x 2, the QR pass 2 x 2) and a largest size
+  (`maxResizeWidth` 640 dp, the QR pass 400 x 400 dp). The QR widget redraws from its cache when it is resized and
+  keeps a 4 dp margin instead of 8 dp below 140 dp, so the code is as large as a small widget allows; its reveal and
+  spoiler are unchanged.
+- For developers: CI resolves Maven Central through Google's mirror first (an init script the setup actions put
+  into the Gradle home), so a job that misses the Gradle home cache no longer fails on Maven Central's 429.
+- For developers: the nightly `ui plain 0/6` shard no longer fails now and then in
+  `MainActivityDeepLinkTest.routeRunsOnceAcrossRecreation`: Back on the QR pass sheet waited for the focus of the
+  activity's window while the sheet's dialog, restored a moment later, held it. The test now sends Back to the sheet's
+  window. The `ui` shards also upload Espresso's screenshot of a failed view action.
+- Fewer Android screenshot baselines: 1622 phone baselines become 1215 (148 MB to 115 MB). The `dark-narrow`
+  appearance is gone, since `green-narrow` already checks the narrow layout, and 27 kit previews that repeated a
+  screen's state or another kit preview are gone from `shared/designsystem`.
+- Fewer iOS snapshot baselines: 1080 become 689 (177 MB to 107 MB). A snapshot records light only unless its test
+  opts in: dark stays on the anchors (Сегодня, the schedule feed and lesson sheet, the pass sheet, Профиль, the
+  widgets) and the screens about colour, AX1 on rows, forms and long texts, and dark AX1 only on the widgets
+  ([docs](docs/testing.md#ios-snapshot-appearances)).
+- For developers: an iOS test that hangs no longer stalls `scripts/ios/test.sh`: each test has an execution time
+  allowance (2 minutes, 10 in `ui`), after which it fails with a spindump in the result bundle and the run goes on
+  ([docs](docs/testing.md#ios-test-timeouts)).
+- For developers: in CI `scripts/ios/test.sh` says every 5 minutes of the build what the runner is doing (load, swap,
+  the heaviest processes), so an iOS build that stalls until the job's time limit shows where it stood
+  ([docs](docs/testing.md#ci)).
+- For developers: in CI `scripts/ios/test.sh` links the Kotlin framework before `xcodebuild` and stops the Gradle
+  daemon, so the two heaviest parts of the iOS build take turns on the 7 GB runner instead of freezing it
+  ([docs](docs/testing.md#ci)).
 
 ## 2.3.9 — 2026-12-13
 

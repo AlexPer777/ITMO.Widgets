@@ -29,7 +29,7 @@ than its row, so a lesson tomorrow never looks as if it were about to start.
   - once today's lessons are over, the rail ends in `Пары закончились` and tomorrow follows as its own timeline under
     `Завтра, вторник` with `2 пары`, without countdowns or buttons; `Завтра пар нет` when it is free. A free day says
     `Сегодня пар нет` over tomorrow's timeline, or `Пар нет` over `Сегодня и завтра свободны`;
-  - cancelled lessons and sport queues get neither a countdown nor a button and do not count.
+  - cancelled lessons, sport queues and own room bookings get neither a countdown nor a button and do not count.
 - `Дни рождения` lists the friends whose birthday (`UserSummary.birthday`, sent by Backend only for a friend who
   shares it, [social](social.md#birthdays)) is today or in the next six days, the nearest first: the person with
   `7 сентября` and the `сегодня` pill, `Завтра, 8 сентября` or `В пятницу, 11 сентября`; a row opens the person.
@@ -38,7 +38,7 @@ than its row, so a lesson tomorrow never looks as if it were about to start.
 - A placeholder room (`дистант`) means online. The button keeps to one line: a long place ends in an ellipsis, the
   whole of it is in the lesson sheet.
 - The day is the shared lesson timeline (`core/lesson/LessonTimelines`) with the found
-  [schedule changes](schedule-changes.md), own sport queues and gaps of an hour or more. Every lesson row opens the
+  [schedule changes](schedule-changes.md), own sport queues, own room bookings ([schedule](schedule.md#room-booking-rows)) and gaps of an hour or more. Every lesson row opens the
   lesson sheet ([Лист пары](schedule.md#lesson-sheet)); the folded lines are no targets (shorter than one; the sheet
   is in Расписание). Overlapping lessons have rows in start order with no window between them, and each that runs
   gets its own button. The rail fills once with one `сейчас` marker on the earliest lesson going on. Adjacent current
@@ -50,6 +50,9 @@ than its row, so a lesson tomorrow never looks as if it were about to start.
   Договор найма's `Погасить долг, …` and `Оплатить до …, …`; `Открыть` opens `Общежитие` over Сегодня.
   `TuitionTodoSource` ([finances](finances.md#нужно-сделать)) gives the same Платёж and Долг items for the Договор
   об обучении from the stored tuition answer; `Открыть` opens `Оплата обучения`. Both use core's `PaymentTodos`.
+  `SportDebtTodoSource` ([sport](sport.md#data)) from the debt kept by the Спорт tab's last refresh: `Закройте долг
+  по физкультуре` with the points still needed, while My ITMO reports a debt; `Открыть` opens Спорт on `Моё`. It
+  sends no request, so a debt cleared since then stays until the Спорт tab is refreshed.
 - States: `Loading` while nothing is cached and the first refresh runs; `Failed` when it failed; after a failed
   refresh over the cache the rest of the day is dimmed under `Данные на 11:44` (the note alone when nothing of the
   day is left). The first show refreshes once (silent), a pull and
@@ -73,6 +76,8 @@ than its row, so a lesson tomorrow never looks as if it were about to start.
 | `Показывать друзьям день рождения?` while the owner has not chosen the audience | `BirthdayAudienceBellSource` (settings), behind the opt-in, for an account whose id token has a birthdate | `Сервер ITMO.Widgets` |
 | A dormitory queue place that moved, an assigned dormitory, a paid Платёж of the Договор найма | `DormitoryBellSource` over `DormitoryBellEvents` (dormitory), written by every refresh ([dormitory](dormitory.md#background-check)) | `Общежитие` |
 | A paid Платёж of the Договор об обучении | `TuitionBellSource` over `TuitionBellEvents` (finances) | `Оплата обучения` |
+| A new Выплата of the scholarship, `Стипендия зачислена` with its date and amount | `ScholarshipBellSource` over `ScholarshipBellEvents` (finances), written by every refresh ([finances](finances.md#scholarship-bell-and-notification)) | `Стипендия` |
+| A new status of an own request, `было` and `стало` | `RequestsBellSource` over `RequestsBellEvents` (requests), written by every refresh ([requests](requests.md#bell-and-notification)) | the request's sheet |
 | A moderation decision on the user's link or review (`Ссылка отклонена`, `Отзыв опубликован`, ...) | `ModerationBellSource` (feature-account, `feature/me/moderation`) over Backend's list, behind the opt-in ([notifications](notifications.md#moderation)) | the subject's links, the teacher's profile |
 
 - `BellRepositoryImpl` joins the sources (requests and the rows marked `leading`, the birthday question, first; each part

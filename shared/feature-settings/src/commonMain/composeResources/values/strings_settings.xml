@@ -32,6 +32,8 @@
     <string name="settings_home_card_schedule_changes_title">Изменения в расписании</string>
     <string name="settings_schedule_sport_auto_sign_title">Автозапись на спорт</string>
     <string name="settings_schedule_sport_auto_sign_description">Показывать ожидание записи в своём расписании и виджетах.</string>
+    <string name="settings_schedule_room_bookings_title">Брони аудиторий</string>
+    <string name="settings_schedule_room_bookings_description">Показывать свои брони в расписании и виджетах.</string>
     <string name="settings_schedule_footer">Для автозаписи нужно подключение к ITMO.Widgets.</string>
     <string name="settings_version_title">Версия</string>
     <string name="settings_version_own_build">своя сборка</string>
@@ -197,6 +199,8 @@
     <string name="notifications_changes">Изменения расписания</string>
     <string name="notifications_dormitory_payments">Общежитие и оплата</string>
     <string name="notifications_dormitory_payments_text">Место в общежитии и сроки платежей</string>
+    <string name="notifications_requests">Заявки и справки</string>
+    <string name="notifications_requests_text">Изменения статусов ваших заявок</string>
     <string name="notifications_sport">Спорт</string>
     <string name="notifications_friends">Друзья</string>
     <string name="notifications_devices">Новые устройства</string>

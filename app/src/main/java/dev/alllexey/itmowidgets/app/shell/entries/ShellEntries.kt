@@ -40,4 +40,6 @@ fun shellEntries(debugTools: Boolean = BuildConfig.DEBUG): EntryRegistry = entry
     messagesEntries()
     dormitoryEntries()
     financesEntries()
+    bookingEntries()
+    requestsEntries()
 }

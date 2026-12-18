@@ -30,15 +30,24 @@ class BaselineInventoryTest {
     }
 
     @Test
-    fun `light and dark by default, all four when full, and every recorded appearance`() {
-        touch("Card_dark-narrow.png")
+    fun `light and dark by default, all three when full, and every recorded appearance`() {
+        touch("Card_green-narrow.png")
 
         assertEquals(PreviewAppearance.Default, directory.appearances("Other", full = false))
         assertEquals(PreviewAppearance.All, directory.appearances("Other", full = true))
         assertEquals(
-            listOf(PreviewAppearance.Light, PreviewAppearance.Dark, PreviewAppearance.DarkNarrow),
+            listOf(PreviewAppearance.Light, PreviewAppearance.Dark, PreviewAppearance.GreenNarrow),
             directory.appearances("Card", full = false),
         )
+    }
+
+    @Test
+    fun `a baseline in an appearance the matrix does not have is stale`() {
+        touch("Card_light.png", "Card_dark-narrow.png")
+
+        val inventory = BaselineInventory(previewBases = setOf("Card"), directory)
+
+        assertEquals(listOf("Card_dark-narrow.png"), inventory.stale)
     }
 
     @Test
@@ -62,6 +71,23 @@ class BaselineInventoryTest {
         val inventory = BaselineInventory(previewBases = setOf("Root", "Card"), directory, foldableBases = setOf("Root"))
 
         assertEquals(listOf("Card_cover.png"), inventory.stale)
+    }
+
+    @Test
+    fun `a wide base adds the unfolded window alone`() {
+        assertEquals(
+            PreviewAppearance.Default + PreviewAppearance.Unfolded,
+            directory.appearances("Root", full = false, wide = true),
+        )
+    }
+
+    @Test
+    fun `a wide base keeps its unfolded baseline and no other foldable one`() {
+        touch("Root_light.png", "Root_unfolded.png", "Root_cover.png")
+
+        val inventory = BaselineInventory(previewBases = setOf("Root"), directory, wideBases = setOf("Root"))
+
+        assertEquals(listOf("Root_cover.png"), inventory.stale)
     }
 
     @Test

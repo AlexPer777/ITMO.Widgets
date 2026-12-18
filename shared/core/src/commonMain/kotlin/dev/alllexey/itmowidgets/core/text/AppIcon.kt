@@ -6,6 +6,7 @@ package dev.alllexey.itmowidgets.core.text
  * registry's SF Symbol. Add a constant when presentation first needs the icon.
  */
 enum class AppIcon(val id: String) {
+    ACCOUNT_BALANCE("account_balance"),
     APARTMENT("apartment"),
     ASSIGNMENT("assignment"),
     BADGE("badge"),
@@ -29,6 +30,7 @@ enum class AppIcon(val id: String) {
     DOWNLOAD("download"),
     EDIT_NOTE("edit_note"),
     ERROR("error"),
+    EVENT_AVAILABLE("event_available"),
     EVENT_REPEAT("event_repeat"),
     FOLDER("folder"),
     FORMAT_LIST_NUMBERED("format_list_numbered"),

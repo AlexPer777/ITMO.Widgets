@@ -16,40 +16,6 @@ import dev.alllexey.itmowidgets.designsystem.components.controls.ItmoSwitch
 import dev.alllexey.itmowidgets.designsystem.preview.ItmoPreview
 import dev.alllexey.itmowidgets.core.preview.PreviewFixtures
 import dev.alllexey.itmowidgets.designsystem.theme.ItmoTheme
-import dev.alllexey.itmowidgets.shared.designsystem.Res
-import dev.alllexey.itmowidgets.shared.designsystem.ic_edit_calendar
-import org.jetbrains.compose.resources.painterResource
-
-@Preview
-@Composable
-private fun ConfirmDialogPreview() = ItmoPreview {
-    DialogPreviewFrame {
-        ConfirmDialogSurface(
-            title = "Удалить из друзей?",
-            text = "${PreviewFixtures.LongPersonName} больше не увидит ваше расписание.",
-            confirmLabel = "Удалить",
-            dismissLabel = "Отмена",
-            onConfirm = {},
-            onDismiss = {},
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun ConfirmDialogIconPreview() = ItmoPreview {
-    DialogPreviewFrame {
-        ConfirmDialogSurface(
-            title = "Доступ к календарю",
-            text = "Пары и спорт появятся в выбранном календаре и будут обновляться сами.",
-            icon = painterResource(Res.drawable.ic_edit_calendar),
-            confirmLabel = "Разрешить",
-            dismissLabel = "Не сейчас",
-            onConfirm = {},
-            onDismiss = {},
-        )
-    }
-}
 
 /** A message-only confirmation, as a dialog without a title draws it. */
 @Preview
@@ -128,21 +94,6 @@ private fun InfoDialogUntitledPreview() = ItmoPreview {
 
 @Preview
 @Composable
-private fun ChoiceDialogPreview() = ItmoPreview {
-    DialogPreviewFrame {
-        ChoiceDialogSurface(
-            title = "Размер текста",
-            options = listOf("Обычный", "Крупный", "Очень крупный"),
-            selectedIndex = 1,
-            onSelect = {},
-            onDismiss = {},
-            dismissLabel = "Отмена",
-        )
-    }
-}
-
-@Preview
-@Composable
 private fun ChoiceDialogItemsPreview() = ItmoPreview {
     DialogPreviewFrame {
         ChoiceDialogSurface(
@@ -155,32 +106,80 @@ private fun ChoiceDialogItemsPreview() = ItmoPreview {
     }
 }
 
+/** A multiple choice with two options checked and a long one wrapping. */
 @Preview
 @Composable
-private fun ReportDialogPreview() = ItmoPreview {
-    DialogPreviewFrame { PreviewReportDialog(ReportDialogState(selectedReason = 1, comment = "Отзыв о другом преподавателе")) }
+private fun MultiChoiceDialogPreview() = ItmoPreview {
+    DialogPreviewFrame {
+        MultiChoiceDialogSurface(
+            title = "Куда предоставляется",
+            options = listOf("В банк", "По месту работы", "В визовый центр", PreviewFixtures.LongSubjectName),
+            selected = setOf(0, 2),
+            confirmLabel = "Готово",
+            dismissLabel = "Отмена",
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
 }
 
+/** A searched long list, one choice: the results of a query with the current choice marked. */
 @Preview
 @Composable
-private fun ReportDialogEmptyPreview() = ItmoPreview {
-    DialogPreviewFrame { PreviewReportDialog(ReportDialogState()) }
+private fun SearchChoiceDialogPreview() = ItmoPreview {
+    DialogPreviewFrame {
+        SearchChoiceDialogSurface(
+            title = "Консультант",
+            query = "ва",
+            onQueryChange = {},
+            searchPlaceholder = "Поиск",
+            clearLabel = "Очистить поиск",
+            content = SearchChoiceContent.Items(
+                listOf(
+                    SearchChoiceItem("1", "Васильева Вера Олеговна", selected = true),
+                    SearchChoiceItem("2", "Давыдова Дарья Сергеевна", selected = false),
+                    SearchChoiceItem("3", PreviewFixtures.LongPersonName, selected = false),
+                ),
+                emptyText = "Ничего не найдено",
+            ),
+            multiple = false,
+            initialSelected = setOf("1"),
+            confirmLabel = "Готово",
+            dismissLabel = "Отмена",
+            onSelect = {},
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
+}
+
+/** A searched long list, several choices, the search answering nothing. */
+@Preview
+@Composable
+private fun SearchChoiceDialogEmptyPreview() = ItmoPreview {
+    DialogPreviewFrame {
+        SearchChoiceDialogSurface(
+            title = "Участники команды",
+            query = "щщ",
+            onQueryChange = {},
+            searchPlaceholder = "Поиск",
+            clearLabel = "Очистить поиск",
+            content = SearchChoiceContent.Items(emptyList(), emptyText = "Ничего не найдено"),
+            multiple = true,
+            initialSelected = emptySet(),
+            confirmLabel = "Готово",
+            dismissLabel = "Отмена",
+            onSelect = {},
+            onConfirm = {},
+            onDismiss = {},
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun ReportDialogSendingPreview() = ItmoPreview {
     DialogPreviewFrame { PreviewReportDialog(ReportDialogState(selectedReason = 3, sending = true)) }
-}
-
-@Preview
-@Composable
-private fun ReportDialogErrorPreview() = ItmoPreview {
-    DialogPreviewFrame {
-        PreviewReportDialog(
-            ReportDialogState(selectedReason = 0, comment = "Оскорбления", error = "Нет связи. Проверьте интернет."),
-        )
-    }
 }
 
 @Composable

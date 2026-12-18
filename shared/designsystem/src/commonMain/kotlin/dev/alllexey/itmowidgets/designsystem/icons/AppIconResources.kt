@@ -2,6 +2,7 @@ package dev.alllexey.itmowidgets.designsystem.icons
 
 import dev.alllexey.itmowidgets.core.text.AppIcon
 import dev.alllexey.itmowidgets.shared.designsystem.Res
+import dev.alllexey.itmowidgets.shared.designsystem.ic_account_balance
 import dev.alllexey.itmowidgets.shared.designsystem.ic_apartment
 import dev.alllexey.itmowidgets.shared.designsystem.ic_assignment
 import dev.alllexey.itmowidgets.shared.designsystem.ic_badge
@@ -25,6 +26,7 @@ import dev.alllexey.itmowidgets.shared.designsystem.ic_devices
 import dev.alllexey.itmowidgets.shared.designsystem.ic_download
 import dev.alllexey.itmowidgets.shared.designsystem.ic_edit_note
 import dev.alllexey.itmowidgets.shared.designsystem.ic_error
+import dev.alllexey.itmowidgets.shared.designsystem.ic_event_available
 import dev.alllexey.itmowidgets.shared.designsystem.ic_event_repeat
 import dev.alllexey.itmowidgets.shared.designsystem.ic_folder
 import dev.alllexey.itmowidgets.shared.designsystem.ic_format_list_numbered
@@ -65,6 +67,7 @@ import org.jetbrains.compose.resources.DrawableResource
 /** The `ic_<id>` drawable of an [AppIcon] for Compose; Views map it in `core/ui/AppIconRes.kt` of `:app`. */
 val AppIcon.drawable: DrawableResource
     get() = when (this) {
+        AppIcon.ACCOUNT_BALANCE -> Res.drawable.ic_account_balance
         AppIcon.APARTMENT -> Res.drawable.ic_apartment
         AppIcon.ASSIGNMENT -> Res.drawable.ic_assignment
         AppIcon.BADGE -> Res.drawable.ic_badge
@@ -88,6 +91,7 @@ val AppIcon.drawable: DrawableResource
         AppIcon.DOWNLOAD -> Res.drawable.ic_download
         AppIcon.EDIT_NOTE -> Res.drawable.ic_edit_note
         AppIcon.ERROR -> Res.drawable.ic_error
+        AppIcon.EVENT_AVAILABLE -> Res.drawable.ic_event_available
         AppIcon.EVENT_REPEAT -> Res.drawable.ic_event_repeat
         AppIcon.FOLDER -> Res.drawable.ic_folder
         AppIcon.FORMAT_LIST_NUMBERED -> Res.drawable.ic_format_list_numbered

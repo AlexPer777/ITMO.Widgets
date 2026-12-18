@@ -44,6 +44,7 @@
     <string name="map_place_restrooms">Туалеты</string>
     <string name="map_place_food">Еда</string>
     <string name="map_place_coworking">Коворкинги</string>
+    <string name="map_place_bookable">Можно забронировать</string>
     <string name="map_place_cloakroom">Гардероб</string>
     <string name="map_place_students">Студофис</string>
     <string name="map_place_library">Библиотека</string>
@@ -82,4 +83,67 @@
     <string name="map_step_same_room">Вы уже здесь: %1$s</string>
     <string name="map_step_floor_near_target">По %1$d этажу к %2$s: вход на плане не отмечен</string>
     <string name="map_step_no_path">Путь по плану не найден: %1$s, %2$s</string>
+
+    <!-- Booking in the room card -->
+    <string name="map_booking_bookable">Можно забронировать</string>
+    <string name="map_booking_until">Бронь до %1$s</string>
+    <string name="map_booking_today">Сегодня</string>
+    <string name="map_booking_tomorrow">Завтра</string>
+    <string name="map_booking_day">%1$s, %2$d</string>
+    <string name="map_booking_loading">Загружаем занятость…</string>
+    <string name="map_booking_error">Не удалось загрузить занятость</string>
+    <string name="map_booking_free">Свободна %1$s</string>
+    <string name="map_booking_free_all_day">Свободна весь день</string>
+    <string name="map_booking_no_free">Свободного времени нет</string>
+    <string name="map_booking_day_over">На сегодня время вышло</string>
+    <string name="map_booking_range">%1$s–%2$s</string>
+    <string name="map_booking_book">Забронировать</string>
+    <string name="map_booking_own">Ваши брони</string>
+    <string name="map_booking_own_row">%1$s, %2$s–%3$s · %4$s</string>
+    <string name="map_booking_status_agreed">согласована</string>
+    <string name="map_booking_status_sent">отправлена</string>
+    <string name="map_booking_status_draft">черновик</string>
+    <string name="map_booking_status_needs_editing">нужно исправить</string>
+    <string name="map_booking_status_under_review">на рассмотрении</string>
+
+    <!-- Booking form -->
+    <string name="map_book_title">Бронь %1$s</string>
+    <string name="map_book_unavailable">Эту аудиторию сейчас нельзя забронировать</string>
+    <string name="map_book_approval">Бронь пройдёт согласование: до решения она «Отправлена»</string>
+    <string name="map_book_day">День</string>
+    <string name="map_book_start">Начало</string>
+    <string name="map_book_end">Конец</string>
+    <string name="map_book_name">Название</string>
+    <string name="map_book_participants">Участники</string>
+    <string name="map_book_participants_range">От %1$d до %2$d</string>
+    <string name="map_book_participants_min">Не меньше %1$d</string>
+    <string name="map_book_phone">Телефон</string>
+    <string name="map_book_phone_hint">+7 (XXX) XXX-XX-XX</string>
+    <string name="map_book_next">Далее</string>
+    <string name="map_book_error_horizon">Этот день нельзя забронировать</string>
+    <string name="map_book_error_hours">Бронь возможна с 08:00 до 23:00</string>
+    <string name="map_book_error_order">Конец должен быть позже начала</string>
+    <string name="map_book_error_short">Бронь не короче %1$d минут</string>
+    <string name="map_book_error_past">Это время уже прошло</string>
+    <string name="map_book_error_overlap">Пересекается с другой бронью: %1$s–%2$s</string>
+    <string name="map_book_error_name">Введите название</string>
+    <string name="map_book_error_participants">Участников: от %1$d до %2$d</string>
+    <string name="map_book_error_participants_min">Участников: не меньше %1$d</string>
+    <string name="map_book_error_phone">Номер в виде +7 (XXX) XXX-XX-XX</string>
+    <string name="map_book_when">%1$s, %2$s–%3$s</string>
+    <string name="map_book_confirm_title">Проверьте бронь</string>
+    <string name="map_book_room">Аудитория</string>
+    <string name="map_book_when_label">Когда</string>
+    <string name="map_book_done">Аудитория забронирована</string>
+    <string name="map_book_sent">Бронь отправлена</string>
+    <string name="map_book_sent_text">Её подтвердят сотрудники ИТМО, до решения она «Отправлена»</string>
+    <string name="map_book_refused">Бронь не создана</string>
+    <string name="map_book_failed">Не удалось отправить бронь</string>
+    <string name="map_book_unconfirmed">Ответ не пришёл</string>
+    <string name="map_book_unconfirmed_text">Пока не видно, создана ли бронь: в ваших бронях её нет. Проверьте ещё раз, прежде чем бронировать заново</string>
+    <string name="map_book_check">Проверить ещё раз</string>
+    <string name="map_book_back">К форме</string>
+    <string name="map_book_finish">Готово</string>
+    <string name="map_book_discard_title">Не отправлять бронь?</string>
+    <string name="map_book_discard">Не отправлять</string>
 </resources>

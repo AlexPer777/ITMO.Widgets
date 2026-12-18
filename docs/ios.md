@@ -103,6 +103,7 @@ The root is the SwiftUI shell in `iosApp/Sources/App/Shell/`.
 | `qr_pass` | `itmowidgets://route/qr_pass` | the pass sheet over today |
 | `today` | `itmowidgets://route/today` | the schedule root on today |
 | `lesson` | `itmowidgets://route/lesson?args=<base64url LessonDetailsArgs JSON>` | the lesson sheet over the schedule (without readable `args`, the schedule) |
+| `room` | `itmowidgets://route/room?args=<base64url LessonDetailsArgs JSON>` | a room booking's room on the campus map over the schedule (without readable `args`, the schedule) |
 | `sport` with `lesson` | `itmowidgets://route/sport?lesson=<id>[&predicted=1]` | Sport on that lesson (`TabRequest.SportLesson`) |
 | any other id | `itmowidgets://route/<id>` | the damaged-link sheet over today |
 
@@ -125,7 +126,8 @@ Swift reaches Kotlin through `Shared` and SKIE (`shared/ios/build.gradle.kts`): 
   `IosKoin.shared.get(protocol:)` or `get(type:)`.
 - `IosPlatform` is the one Kotlin interface Swift implements (`Sources/Bridge/AppPlatform.swift`): WidgetKit reloads,
   the top view controller, WebKit clearing and cookies, the hidden BARS web view, pairing's CryptoKit HPKE and
-  LocalAuthentication (`PairingHost`), and `resolveText`, the catalog text from the string tables.
+  LocalAuthentication (`PairingHost`), the kinds of the placed widgets (`PlacedWidgetKinds`, for the QR step), and
+  `resolveText`, the catalog text from the string tables.
 - SwiftUI screens. `ObservableViewModel<Model, State>` (`Sources/Bridge/ObservableViewModel.swift`) is `@Observable`,
   owns a `ScreenViewModelStore`, resolves the ViewModel from Koin on first use, follows `uiState` with
   `.observing(model)` and delivers events with `.onEvents(of:_:perform:)`. Its `deinit` clears the store, which
@@ -164,6 +166,20 @@ sample as a widget, the one thing the colours reach, from `AppearanceColors` (th
 and offers no black background ([settings](settings.md#ios-1)). Its `Тема` reaches the app through `ShellView`, which
 follows `AppearancePreferences.observeTheme()` and sets `preferredColorScheme` on the root, so sheets and alerts take
 it too. The widget previews in settings inherit that appearance.
+
+The gallery's pass sheet lists the custom spoiler image rows (`settings_qr_custom_image_title`,
+`settings_qr_reset_image_title`). `SettingsScreen` owns the shared `CustomSpoilerViewModel` on the widgets page, as
+Android's gallery entry does. The image row opens the system `PhotosPicker` (no photo library permission), presented
+from the sheet by `CustomSpoilerPicker` (`Features/Settings/Spoiler/`): the picked file is decoded through ImageIO at
+a reduced size with its EXIF orientation (`SpoilerDownsampling`: the shorter side about 1260 pixels, at most 4096
+across, so a 48 MP photo is never decoded whole; JPEG, HEIC, PNG, GIF, TIFF, WebP, AVIF and RAW), and nothing of it is
+copied. `SpoilerCropScreen` is a full-screen square crop with the saved image's rounded corners: drag and pinch (or
+VoiceOver's zoom action), the photo always covering the square, at most 5x; cancel, rotate by 90 degrees, done.
+Cancelling the picker or the crop keeps the old image; a photo ImageIO cannot read says
+`settings_qr_custom_image_failed`. `SpoilerImageRenderer` draws the crop into a 420 x 420 8-bit sRGB PNG with 6 %
+corners, Android's `CustomSpoilerManager` output, written to a temporary file that `IosCustomSpoilerRepository` checks
+(a 420 x 420 PNG of at most 2 MB), moves into the App Group and deletes in every case. The picked photo is never
+logged or uploaded.
 
 ## Connected clients
 
@@ -219,7 +235,8 @@ which iOS never draws; M3 Expressive stays Android's only.
   are at least `ItmoMetrics.touchTarget`. `ItmoMotion.animation(_:reduceMotion:)` respects Reduce Motion.
 - Frames: `.itmoRootHeader(title:subtitle:)` (static, never collapses), `.itmoDetailHeader(title:subtitle:)` (a pushed
   screen: the system bar keeps back and the toolbar, the title and subtitle under it wrap in full), `ItmoScreenStack`
-  (the scrolling column), `ItmoSheet` with `ItmoSheetHeight` (`.content`, never cut, sized without the keyboard; `.tall` at 0.82,
+  (the scrolling column, at most `ItmoKit.maxContentWidth`, 640 pt, centred in a wider window: an iPad-sized or
+  foldable one; [design](design.md#wide-windows)), `ItmoSheet` with `ItmoSheetHeight` (`.content`, never cut, sized without the keyboard; `.tall` at 0.82,
   draggable to full; `.full` below the status bar), `ItmoBellButton`. A form (an editor, a report) is a `NavigationStack` with a
   `Form`, cancel and the action in the toolbar.
 - Layout: side margin `ItmoKit.margin` (16), `ItmoKit.gap` between cards, cards and groups at iOS 26's inset grouped
@@ -319,13 +336,16 @@ placeholder state (`AppGroupSnapshot`, `SnapshotReaderTests`).
 | schedule-timeline-v2.json | `ScheduleTimelineWriter` (`:shared:feature-schedule`) on the session, widget options, foreground, cached schedule and after a booking | next-lesson, day, classic list and cards widgets |
 | sport-widget-v1.json | `SportWidgetWriter` (`:shared:feature-sport`) on the session and widget theme, after a booking and as the `sport-widget` refresh step | sport widget |
 | `locks/<name>.lock` | `FileCrossProcessLock` (`flock`), held only around the guarded call and, in the app, only under a background task | app, notification service |
+| .qr-spoiler-v1.png | `IosCustomSpoilerRepository` (`:shared:feature-settings`) from the crop sheet's PNG, replaced whole, then a QR widget reload; the only copy of the picked image | QR widget, the gallery's pass preview |
 | `sport-results/<lesson>-<millis>.json` | `SportResultInbox` in the notification service, one per booked or refused queue lesson, moved in place whole | `AppGroupSportResultInbox` (`:shared:feature-sport`), which moves each into the bell's `SportResultLog` and deletes it |
 
 Keychain (`KeychainSecureStore`, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, never synchronised or restored
 from a backup on another device): `myitmo_tokens` (app and
 notification service; refreshed inside the `myitmo-refresh` lock), `bars_tokens.enc` and `itmo_id_cookies` (app);
 `wifi_credentials.enc`, which earlier builds kept, is deleted on the Wi-Fi sheet's first read and on sign-out.
-Sign-out clears the Keychain items, the App Group files (keeping `locks` and system metadata) and WebKit's data.
+Sign-out clears the Keychain items, the App Group files (keeping `locks`, system metadata and the hidden device
+settings .widget-theme-v1.json and .qr-spoiler-v1.png) and WebKit's data. The spoiler image stays as on Android,
+where no sign-out cleaner deletes `filesDir/qr_custom_spoiler/`: it is a choice for the phone, not the account.
 
 iOS kills a process that is suspended while it holds a `flock` on an App Group file (termination `0xdead10cc`), and
 a token refresh waits for the network with `locks/myitmo-refresh.lock` taken. So in the app `FileCrossProcessLock`
@@ -345,9 +365,21 @@ The widget extension reads App Group files on each timeline request and makes no
   The Home Screen timelines and WidgetKit's picker read that mode for their full-colour views.
   A missing or unreadable file means `Системная`, and the device preference survives sign-out.
 - QR widget (`Extensions/Widgets/Qr/`): signed out, no pass yet (a tap opens the pass sheet), spoiler and revealed
-  states; the spoiler is a `Button(intent: RevealQrIntent())` that shows the code for 30 s. Options come from
+  states; the spoiler is a `Button(intent: RevealQrIntent())` that shows the code for 30 s. It draws noise, as
+  Android does: random modules (`QrNoise`, seeded with the entry's hour, never with the pass) in the code's colours
+  and place, holes in a light plate like the code on a tinted or clear home screen. Options come from
   qr-pass-v1.json, which holds the last pass at any age, as Android's widget draws it: a code older than an hour
   shows like a fresh one, with no caption. Sign-out removes the file with the rest of the App Group container.
+  A custom spoiler image (.qr-spoiler-v1.png, `QrSpoilerImage`) replaces the noise in the code's square in full
+  colour. On the tinted and clear home screens (accented) and the faded Mac desktop (vibrant) the system keeps only
+  alpha, so the opaque photo would be a flat white plate: the widget draws the noise plate there instead, which
+  `WidgetSnapshotTests` checks; `widgetAccentedRenderingMode(.accentedDesaturated)` would show a tinted photo, but
+  the snapshot tests cannot draw it, so it is not used. The in-app pass sheet (`QrPassSheet`) shows the code with no
+  spoiler, as Android's pass sheet does; the image shows in the widget and in the gallery's pass preview.
+  Small, medium and large (Android's widget resizes freely from 100 x 100 dp): every size draws the same states,
+  the code and the spoiler a square centred in the tile at its height, with the tile's background on both sides of
+  the wide medium one and nothing beside it, as on Android; the large tile draws the symbols and captions bigger.
+  The gallery previews the small size.
 - Next-lesson widget (`NextLessonWidget`, kind `.widget.single-lesson`): small, medium (two more lessons on the
   right), and on the Lock Screen the line beside the date, the rectangle and the countdown ring. The day widget
   (`DayWidget`, large only) draws the day to scale (`DayAxis`: linear time, every lesson at least one readable row, an hour at most 36 pt so a short day stays compact at the top),
@@ -418,10 +450,18 @@ route id (`qr_pass`, `today`) through `RouteInbox` (`Shared/Intents/`), which th
 
 One app refresh task, `dev.alllexey.itmowidgets.refresh`. `BackgroundRunner` (`shared/ios`) is the entry point of the
 task, of every launch and every return to the foreground. It runs the bound `RefreshStep`s in `RefreshStepKeys.ORDER`
-(widget snapshots, the sport widget at most every 30 minutes, schedule changes, marks with the BARS cookie renewal,
-calendar sync), keeps Android's periods in
+(widget snapshots, the sport widget at most every 30 minutes, the QR pass, schedule changes, marks with the BARS
+cookie renewal, calendar sync), keeps Android's periods in
 `UserDefaultsRefreshStepLog`, and stops after 25 s. `IosAppNotifier` posts local notifications; anything found between
 00:00 and 06:00 Moscow time is scheduled for 06:00.
+
+The QR pass step (`QrPassRefresh`, `:shared:feature-qr`) is Android's hourly `QrWidgetUpdateWorker`: while
+WidgetKit lists a QR widget (`IosPlatform.placedWidgetKinds`, `getCurrentConfigurations`), a pass older than
+`QrCodeSnapshot.FRESH_MILLIS` is fetched again and written to qr-pass-v1.json with a widget reload. It is skipped in
+the demo, signed out and with no QR widget placed; a list WidgetKit cannot give does not skip it. A failed fetch keeps
+the last pass. The app refresh task runs when iOS decides, often hours apart and rarely for an app the user seldom
+opens, so this narrows the gap to Android's hourly worker but does not close it: the widget may still show a pass
+older than an hour.
 
 ## Notifications
 
@@ -439,6 +479,19 @@ calendar sync), keeps Android's periods in
   it ignores the types switched off in the app (`disabledPushes`) until `honorsDisabledPushes` comes with the
   filtering entitlement (a sport push would still book first); shows friendship pushes as Backend sent them, but a woman's acceptance of a request, whose body it rewrites in the feminine form (`notification_friend_accepted_female`, by the actor's `gender` in the payload; Backend's alert is masculine); books sport pushes through `SportPushBooker` on MyITMO and reports
   the outcome to Backend with the app's `X-App-Version` and `X-Client` (the install id from session-v1.json).
+- Sport alert level. A booking or MyITMO's refusal (`notification_sport_success`, `_failure`) is delivered
+  `active` with the default sound, whatever `interruption-level` Backend sent. Every other outcome keeps
+  Backend's level: a failure before MyITMO's answer (`network`, `timeout`, `auth`, `myitmo_error`, a refusal whose
+  calendar cannot be read, no ITMO.ID token) shows Backend's alert as sent, a passive one without its sound; a full
+  lesson, one booked already and an ended one are dropped, which iOS shows as Backend sent them until the filtering
+  entitlement. The extension never makes an attempt quieter, so which attempts are quiet is Backend's choice
+  ([notifications](features/notifications.md#ios-sport-alert)). When the time limit comes first, Backend's alert is
+  delivered at Backend's level, or, once MyITMO has answered, the raised booking or refusal. The request identifier,
+  so Backend's `apns-collapse-id`, and the thread are never changed: repeated attempts of an entry replace one card.
+  The outcome is `active` on purpose, not Time Sensitive (owner, 2026-12-17): a banner with a sound that does not
+  pass a Focus or Scheduled Summary, since nothing is left to do about a booking that is already made. No target
+  declares `com.apple.developer.usernotifications.time-sensitive`, so a `time-sensitive` push of Backend is shown
+  as an active one too.
 - Attempt reports. A sport push's `attempt` key (read by name, like `recipient_isu`) makes the extension send one
   attempt report per lesson ([notifications](features/notifications.md#attempt-reports)): `receivedAt` is when
   `didReceive` ran, `priority` and `originalPriority` are left out (APNs has no FCM priority), the reason of a failed
@@ -458,7 +511,8 @@ calendar sync), keeps Android's periods in
 | Pass entry | the `QR-пропуск` tab bar accessory instead of the `Пропуск` FAB | the accessory is the iOS 26 place for it |
 | Colours | static brand scheme | iOS has no wallpaper colours |
 | Placing a widget | the app shows how to add one | iOS lets no app place a widget |
-| QR widget | fade instead of the circle reveal; no custom spoiler image | WidgetKit animates only between entries |
+| QR widget | fade instead of the circle reveal | WidgetKit animates only between entries |
+| QR custom spoiler image | full colour only; the noise on tinted and clear home screens | there the system keeps only alpha, which turns a photo into a flat plate |
 | Widget countdowns | the minutes in the system's full words (`48 минут`), not `48 мин` | the live offset text has no abbreviated style |
 | Widget gallery of the system | the user's own data or a placeholder, no sample | the sample comes from Kotlin, which the extension does not link |
 | QR tile | the Control opens the pass, cannot draw the code | a Control shows only a symbol and a title |
@@ -470,7 +524,7 @@ calendar sync), keeps Android's periods in
 | Universal Links | only in builds signed by the owner's team (App Store, TestFlight, the owner's signed builds); unsigned and sideloaded builds open `https://widgets.alllexey.dev/u/*`, `/sport/*`, `/pair` in Safari | the site's `apple-app-site-association` names only that team's app ID ([app links](features/app-links.md#ios)) |
 | Wi-Fi quick connect | none: the sheet has no `Подключиться`, the password is copied and pasted in the Wi-Fi settings by hand | `NEHotspotConfiguration` needs the Hotspot Configuration capability, which re-signed builds do not get; iOS has no public Wi-Fi settings URL |
 | Push switches (`Спорт`, `Друзья`, `Новые устройства`) | hidden, every push shows | dropping a push needs `com.apple.developer.usernotifications.filtering`, not granted yet |
-| Update offer | App Store page only, nothing while `APP_STORE_ID` is empty | no other channel on iOS |
+| Update offer | the App Store page of `APP_STORE_ID` only (set in `Base.xcconfig`; a build without it never checks or offers) | no other channel on iOS |
 | Debug tools | launch arguments instead | the debug tools are Android-only (ADR 0016) |
 
 ## Build and test
@@ -481,6 +535,8 @@ Commands: [testing.md](testing.md#ios); `./gradlew verifyIosKlibs` compiles the 
 - `test.sh` runs `xcodebuild build-for-testing`, then `test-without-building`, so the scheme (and Gradle) builds
   once. The simulator boots only for the test step: on the 3-vCPU CI runner a boot during the build slowed the
   build by as much as it saved.
+- Each test has an execution time allowance (2 minutes, 10 in `ui`): a hung test fails with a spindump in the
+  result bundle and the run goes on ([iOS test timeouts](testing.md#ios-test-timeouts)).
 - To open the project in Xcode run `xcodegen generate --spec iosApp/project.yml` first.
 - MyItmoApi comes from Maven Central; `MYITMOAPI_DIR` builds against a local checkout.
 - CI (see [testing.md](testing.md#ci)): `ci.yml` builds the app without tests (`scripts/ios/test.sh --ci build`) on
@@ -495,8 +551,8 @@ Commands: [testing.md](testing.md#ios); `./gradlew verifyIosKlibs` compiles the 
 ## Visual verification
 
 - SwiftUI screens and widget entry views have swift-snapshot-testing references in `__Snapshots__/` beside each test:
-  `assertAppearances(of:named:)` renders light and dark at Dynamic Type L and AX1, 375 pt wide (iPhone SE, the
-  narrowest iPhone of iOS 26). `test.sh --ci` never records; when CI (on `master`, a PR only builds) disagrees with a
+  `assertAppearances(of:named:)` renders light at Dynamic Type L, 375 pt wide (iPhone SE, the narrowest iPhone of
+  iOS 26), and dark or AX1 where the test opts in ([which and why](testing.md#ios-snapshot-appearances)). `test.sh --ci` never records; when CI (on `master`, a PR only builds) disagrees with a
   local recording, the CI images win. The system spinner starts on a frame picked by the time it appears, so layer
   renders draw an indeterminate `ProgressView` with a still stand-in (`StillSpinnerStyle` in `AssertAppearances.swift`).
 - Whole screens with system chrome (the glass tab bar, navigation bars, presented sheets) use

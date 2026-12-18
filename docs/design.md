@@ -368,14 +368,15 @@ Compose screens build from the kit in `shared/designsystem`
 callbacks in; text, icons and formatted dates as parameters; no feature or
 `core` domain types, no network or clock), each with previews (synthetic data,
 long Russian names, only in `@Preview` functions and `designsystem/preview/`)
-and baselines in all four Material appearances under
+and baselines in the three phone appearances under
 `shared/designsystem/screenshots/`. A screen uses the kit and grows it instead of
 drawing its own variant.
 
 | Component | Use |
 |---|---|
 | `AppTopBar`, `AppTopBarAction` | The WebView screens with a close button (the ITMO websites browser, the web sign-in): close, a title of up to two lines (one over an optional one-line subtitle, the page's host), trailing actions; every other pushed screen is `ItmoDetailScreen` |
-| `ItmoNavigationBar`, `ItmoNavigationBarItem` | Root tabs: M3E's `ShortNavigationBar`, a label on every tab, the FILL 1 icon on the selected one |
+| `ItmoNavigationBar`, `ItmoNavigationBarItem` | Root tabs: M3E's `ShortNavigationBar`, a label on every tab, the FILL 1 icon on the selected one; `compact` (a short window) 48 dp with the icons alone, each read with its label |
+| `ItmoNavigationRail`, `ItmoNavigationRailItem` | Root tabs on an expanded window (ADR 0045): M3E's collapsed `WideNavigationRail` on `surface`, the items centred along it, labelled as on the bar |
 | `ContentState`, `ContentStateLoading` | Full and compact loading, empty and error states with an optional action |
 | `Skeleton` | First load without a cache, list or cards |
 | `LoadingPulse` | A shown value that a slower source is about to replace |
@@ -393,7 +394,7 @@ drawing its own variant.
 | `LinkRow`, `VotePill` | A link with its own badge; the one vote pill of links and reviews: like and dislike thumbs around the score, the own vote filled and in `primary`, only the score when voting is not allowed |
 | `DetailsHeader` | The head of every details sheet |
 | `SheetScaffold`, `SheetHandle` | A bottom sheet body: handle, header, one bounded content area (288 dp minimum where states switch), footer; `SheetClose(back = true)` draws a back arrow for a step inside the sheet |
-| `ConfirmDialog`, `ChoiceDialog`, `ReportDialog` | A confirmation, a single choice, reporting a review or a link |
+| `ConfirmDialog`, `ChoiceDialog`, `MultiChoiceDialog`, `ReportDialog` | A confirmation, a single choice, several choices with `Готово`, reporting a review or a link |
 | `InfoDialog` | A message with one button |
 | `ItmoMenu`, `ItmoMenuGroup`, `ItmoMenuItem` | The one Android menu anchored to its parent, for actions and pickers: groups with separators and an optional label, two-line items with supporting text and Material's 12 dp around them, the current choice checked, destructive items in the error colour; no screen draws `DropdownMenu` itself |
 | `ScoreRing` | The sport score ring |
@@ -432,22 +433,91 @@ The Android shell (`app/shell/`, [architecture](architecture.md#navigation)) is 
   Профиль (`AppTab`, which also names each tab's label key and its outlined and FILL 1 icons: `book_2`,
   `calendar_month`, `today`, `sprint`, `person`). The bar is `ItmoNavigationBar` (M3E `ShortNavigationBar`) with
   labels.
+- On an expanded window that is not of a compact height (an unfolded book-style foldable, a tablet; never a phone
+  in landscape) the tabs are on a rail at the start side instead: `ItmoNavigationRail` (M3E's collapsed
+  `WideNavigationRail` on `surface`), the same labels and icons, centred along it. The roots sit beside it at the full
+  height; the demo banner is at the bottom of their column. The shell provides the window's size classes as
+  `LocalWindowLayout` ([ADR 0045](adr/0045-adaptive-layout.md)); the content is capped ([Wide windows](#wide-windows)).
 - Every tab root has the root header (`ItmoRootScreen`, `app/shell/entries/TabRootFrames.kt`), one line: the title (`titleLarge`) and its subtitle (`bodyMedium`) on one baseline on the
   left, the actions in the same row, centred on the title block; 56 dp. When the subtitle does not fit next to the
   title (a narrow window, a large font) it goes under it; the title never truncates, the header grows instead. It is
-  static: it never collapses, the content scrolls under it. Сегодня shows the date
+  static: it never collapses, the content scrolls under it (except on a short window, [Short windows](#short-windows)). Сегодня shows the date
   (`понедельник, 7 сентября`, `TodayHeaderViewModel`) and the bell with the count of unseen events, which is in this
   header only and opens the bell's sheet ([the bell](features/home.md#the-bell)). Every other tab draws its own root
   header (Расписание the month `Сентябрь ▾` over the week, Зачётка the period, Спорт and Профиль their actions).
 - The `Пропуск` extended FAB is on Сегодня only and opens the pass sheet; the widgets, the tile and the shortcut open
   the same sheet.
-- Pushed screens cover the bar: back, a title, no navigation bar. The bar stays in place under them, so the
-  predictive Back uncovers the root with its bar. The title and its subtitle flow as one paragraph
+- Pushed screens cover the bar (or the rail, except in a pair of [two panes](#two-panes)): back, a title, no navigation bar. The bar stays in place under them,
+  so the predictive Back uncovers the root with its bar. The title and its subtitle flow as one paragraph
   (`ItmoDetailScreen`, 64 dp in one line) and a long title wraps in full, never truncated.
 - Sheets come in three sizes (`SheetPolicy.Height`): content height (`FIT_CONTENT`, the pass, the links, the month
-  sheet, the friend picker), 82 % of the window (`TALL`, the bell's sheet, the sport lesson sheet) or the whole height
+  sheet, the friend picker), 82 % of the window (`TALL`, the bell's sheet, the sport lesson sheet, a request's sheet) or the whole height
   below the status bar (`FULL`, the lesson sheet, so the friends arriving later never resize it); none goes under the
   status bar.
+
+### Short windows
+
+On a window under 480 dp tall (a flip phone's cover screen, about 360 x 374 dp; a phone in landscape) the chrome is
+compact, so it does not leave only about 200 dp of content ([ADR 0045](adr/0045-adaptive-layout.md),
+`WindowLayout.chromeHeight`). The rule is the window's height, never the device.
+
+- The root header is 48 dp and scrolls away with the content (M3's `enterAlways`): up with the content, back on
+  any scroll down. Pushed screens keep their header.
+- The bar is 48 dp, the icons alone; TalkBack still reads each tab's name. It is never hidden.
+- The demo banner keeps to one line, ellipsized, at 48 dp.
+- The pass sheet fits its code to the height left under the holder (down to 160 dp), so the whole code shows
+  without scrolling; the instruction and `Обновить` follow under it.
+
+### Wide windows
+
+A line of text or a card stretched across an unfolded foldable or a tablet is hard to read, so the content of a
+screen is a column of at most 640 dp (`MaxContentWidth`, [ADR 0045](adr/0045-adaptive-layout.md)), centred in the
+width the screen has (after the rail on a wide window). The screen margin is inside it; a narrower window (every
+phone in portrait) is the column, so nothing changes there.
+
+- `ItmoRootScreen` and `ItmoDetailScreen` cap every screen on them, with no code in the screen: their content's
+  padding has a gutter on each side, so a body that applies the padding is the column. The header's surface and the
+  background span the width; the header's row (title, back, actions) and the floating button line up with the column.
+  The scroll gestures and pull-to-refresh work within the column.
+- A pager swipes from either edge: its screen takes the frame's padding without the gutters (`fullBleed()`) and caps
+  what it shows with `Modifier.contentColumn()`: the tabs over it and each page (Спорт, a Зачётка subject), the week
+  strip's weeks and the feed under it (Расписание). The divider under the week strip spans the width.
+- The campus map is full width: the plan, the chips over it, the floors at the edge. The back button with the search
+  and the card at the bottom (the results, a room, the route) are capped and centred (`contentColumn()`), so the
+  results sit under their search.
+- Sheets and dialogs keep their own widths: M3's bottom sheet stops at 640 dp and is centred, a dialog at 560 dp.
+- On iOS `ItmoScreenStack`, the scrolling column most screens are built on, caps the same way at 640 pt; the screens
+  with a list or a pager of their own are not capped yet.
+- The swatches of `Оформление` are three to a row on a phone and as many 96 dp cells as fit in a wider column (five
+  in the capped one), on both platforms.
+
+#### Two panes
+
+Where the rail is (an unfolded book, a tablet; never a phone in landscape), a list and the screen it opens sit side
+by side after the rail, like the Play Store (Android only; iOS is unchanged):
+
+- The first pane is the list, up to 412 dp wide (half the width after the rail when that is less); a 1 dp
+  `outlineVariant` divider; the second pane takes the rest. Each pane has its own header and caps its content at
+  640 dp; only the second pane's header has the back arrow (`LocalFirstPane` hides the first pane's).
+- Before anything is opened, a list stands beside a placeholder (`EmptyPane`): its own icon in a tinted circle and
+  one or two lines saying what opens here (`Выберите предмет, чтобы увидеть баллы, пары и материалы`), centred and
+  read once as plain text. The placeholder is not a screen: it never enters the back stack or the saved state.
+- Opening a screen from the list replaces the placeholder, or the screen beside it, with a crossfade and no push;
+  Back (a gesture, the system Back, the arrow) closes the second pane first and brings the placeholder back, and Back
+  again leaves the list as on a phone. The predictive Back shrinks the second pane only.
+- The deep-stack rule: the first pane is the nearest list under the top screen, and the top screen is the second
+  pane, so a screen opened from the second pane takes its place and Back brings the previous one back.
+- Each key declares its role (`AppRoute.paneRole`): a list (`LIST`, with its placeholder), a screen that goes in
+  the second pane (`DETAIL`, the default for pushed screens), or one that keeps the whole window
+  (`FULL_WINDOW`). The lists: Зачётка, Расписание, Профиль, `Настройки` (its root; its pages are details), `Друзья`
+  (own and a person's), a person's card (its schedule, friends and sport open beside it), `Устройства`, `ИСУ`. Whole
+  window: Сегодня and Спорт (they open only sheets), the campus map, the ITMO browser and the app update gate;
+  sign-in and onboarding are activities or gates outside the stack. A full-window screen opened from a pair covers
+  it, rail included, and Back restores the pair.
+- A pair does not cover the rail; the `Пропуск` FAB stays on Сегодня, which is never paired. Sheets and dialogs lie
+  over the whole window with their scrim, and a screen opened from a sheet of the first pane goes beside that pane.
+- Folding to a narrower window turns the pair into a push (the same stack, the second screen on top) and unfolding
+  pairs it again; a list without a second screen just shows alone.
 
 ## The M3 Expressive kit
 
@@ -465,8 +535,10 @@ one, otherwise from [Shared components](#shared-components).
 |---|---|
 | `Tone`, `container()`, `onContainer()` | The semantic colour of a pill, tile or card: `Neutral`, `Primary`, `Tertiary`, `Success`, `Warning`, `Error`. The word carries the meaning |
 | `LocalOnSheet`, `cardSurface()` | True inside a `SheetScaffold`: cards and groups step one surface up |
-| `ItmoRootScreen`, `HeaderAction` | A tab root with the static root header (optionally a title menu, `Сентябрь ▾`) and an optional FAB; the body is clipped at the header's edge, so nothing scrolled shows above it; an icon action with an optional badge |
-| `ItmoDetailScreen` | A pushed screen: back, the title (`titleMedium`) and its quiet subtitle as one paragraph that wraps in full, actions; static |
+| `ItmoRootScreen`, `HeaderAction` | A tab root with the static root header (optionally a title menu, `Сентябрь ▾`) and an optional FAB; the body is clipped at the header's edge, so nothing scrolled shows above it; the content capped on a wide window ([Wide windows](#wide-windows)); on a short window a 48 dp header that scrolls away ([Short windows](#short-windows)); an icon action with an optional badge |
+| `ItmoDetailScreen` | A pushed screen: back, the title (`titleMedium`) and its quiet subtitle as one paragraph that wraps in full, actions; static; the content capped as on a root |
+| `EmptyPane`, `LocalFirstPane` | The placeholder of an empty second pane ([Two panes](#two-panes)): an icon in a 72 dp `surfaceContainerHigh` circle over a centred `bodyLarge` line, read once as plain text; true in the first pane of a pair, where the headers drop their back arrow |
+| `MaxContentWidth`, `Modifier.contentColumn()`, `PaddingValues.fullBleed()` | The 640 dp content column of a wide window: the cap, a modifier that caps and centres what a frame does not (a pager's pages, the map's card), the frames' padding without the gutters for a body that spans the width |
 | `TonalButton`, `tonalButtonColors()` | The kit's tonal button in the primary family (`primaryContainer`): an active secondary action in light and dark (`Записаться` in a sport row, `Повторить`, an action card's fix); `ProgressButton`'s tonal style uses the same colours. Material's `secondaryContainer` default reads as a disabled grey pill under the app's schemes |
 | `SmallButton` | An extra-small M3E button with a short label and an optional icon: one line (a longer label ends in an ellipsis); filled for the one action of an area (`Подключиться` on the online lesson that runs on Сегодня), `tonal` (`tonalButtonColors()`) for a quiet quick action beside other content (`Подключить` in a row, the way to the room on Сегодня) |
 | `CompactButton`, `CompactButtonRow`, `IconTileButton` (`kit/CompactActions.kt`; iOS `ItmoCompactButtonStyle`, `ItmoCompactButtonRow`, `ItmoIconTileButton`) | The dense actions of the person card only. A button that is 36 dp to the eye inside a 48 dp target, filled for the one strong action, else tonal, one line of `labelLarge` with an optional 18 dp icon; the row gives one or two of them equal halves and stacks them at full width when a label does not fit its half, so no label is cut at 320 dp with a large font. An icon-only link: a 40 dp neutral `IconTile` inside a 48 dp target, named for a screen reader, with an optional long press action. This bends two rules on purpose: the button is lower than Material's 40 dp and a link has no caption. The owner accepted the denser card (design lab `profile-2026-12`, take 3); it stays an exception, so other screens keep `ButtonRow`, `TonalButton` and captioned rows. A third rule bends on the same card only: a contact line of its facts copies on a tap and is as dense as a plain fact, so its target is the line and half of the 8 dp gap on each side (28 dp for one line) instead of 48 dp, since a 48 dp row made the contacts twice as tall as the facts beside them; each line still is one button named with its value for a screen reader. The row `Ещё 2 контакта` that opens the contacts beyond the first is such a line too. The card's screenshot previews that show such lines run ATF without `TouchTargetSizeCheck` (`denseTouchTargetExemptions` in `SocialScreenshotTest`), its screen tests skip the lines by their tag (`assertTouchTargets(except = ...)`); every other target of the card stays 48 dp |
@@ -475,7 +547,7 @@ one, otherwise from [Shared components](#shared-components).
 | `ItmoCard`, `IconTile` | One topic per card (`cardContent`), a tonal card (`wash` for a 12 % wash of the tone over the card's surface: marked among its neighbours, not louder than them, as the AI card of the sheet's total), the one hero (`cardHero`), with `onClick` (and its `onClickLabel` for TalkBack) a target as a whole; an icon in a tone's tile |
 | `StatusPill`, `PillSpec` | `идёт`, `далее`, `изменена`, `отменена`, `очередь 2 из 5`, `записаны`, `онлайн`; `solid` for `идёт` |
 | `SegmentedChoice` | The one choice pattern for two to four options and in-screen tabs: connected toggle buttons, a check on the chosen one up to three options |
-| `ListGroup`, `ListRow`, `SwitchListRow`, `PersonListRow`, `ListGroupNote` | Connected groups of rows: icon tile or avatar, title, subtitle, lines below it, count, value, accessory, chevron, destructive, an optional long press action (`onLongClick`, named by `onLongClickLabel`); a switch row; a person with a 40 dp avatar, the one row for people in every list; a caption |
+| `ListGroup`, `ListRow`, `SwitchListRow`, `PersonListRow`, `ListGroupNote` | Connected groups of rows: icon tile or avatar, title (cut after a few lines when asked; in `titleMedium` for a row that heads the rows under it, a folding category of `Новая заявка`), subtitle, lines below it, count, value, accessory, chevron, destructive, an optional long press action (`onLongClick`, named by `onLongClickLabel`); a switch row; a person with a 40 dp avatar, the one row for people in every list; a caption |
 | `ValueRow`, `ValueRowButton`, `HiddenValue` | A row of a group that shows a value to read or copy (the logins and passwords of the Wi-Fi and VT account sheets): the label over the value, icon buttons at the end (show, hide, copy); a hidden value is the same eight dots and is not read out |
 | `GateCard`, `ActionCard`, `LockNote`, `StaleContent` | Gated (what, why, one fix), worth doing (its button can show its own progress), locked without a fix, old data dimmed under its date; empty and error stay `ContentState` |
 | `LessonView`, `LessonCard` | One lesson outside a day list: subject; `тип · преподаватель` with the type in its colour (the dot's, pulled towards the text colour); `аудитория, корпус` in the text colour beside a pin (none online); note; pills; friends; with `onClick` the card opens the lesson |

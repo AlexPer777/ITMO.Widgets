@@ -63,7 +63,7 @@ through `verify.sh shots`.
 ```bash
 scripts/verify.sh shots feature-schedule                # compare with the baselines
 scripts/verify.sh shots feature-schedule --record       # re-record after a deliberate change
-scripts/verify.sh shots feature-schedule --record -Pshots.appearance=full  # also the two narrow appearances
+scripts/verify.sh shots feature-schedule --record -Pshots.appearance=full  # also the narrow appearance
 scripts/verify.sh shots app                             # :app (shell chrome, debug screens, widget theme)
 scripts/verify.sh shots all                             # every module plus :app, as CI does
 scripts/verify.sh shots all --gallery /tmp/shots        # render everything into a new directory, no compare
@@ -91,6 +91,31 @@ scripts/verify.sh shots feature-home --gallery /tmp/shots-old -Pshots.locale=ru-
   them leaves the Russian baselines intact. Sample names and user content stay
   in their original language.
 
+### Appearances
+
+A preview is captured in the phone appearances of `PreviewAppearance.All`, at the 411 dp phone width unless noted:
+
+| Appearance | What it checks | Which previews |
+|---|---|---|
+| `light` | the layout in the platform scheme | every preview |
+| `dark` | the dark scheme: contrast, surfaces, tints | every preview |
+| `green-narrow` | 320 dp at font scale 1.3 in a seeded green scheme: wrapping, stacking, truncation, an accent other than the platform one | the ones that opt in |
+
+- A run captures light and dark, and `green-narrow` for a preview that already has a `green-narrow` baseline.
+  `-Pshots.appearance=full` captures it for every preview, so `--record -Pshots.appearance=full` opts a screen in
+  (keep only the new files you want; restore the rest with `git checkout`). `allAppearances` of
+  `@PreviewScreenshots` opts in a whole module: the kit (`shared/designsystem`) and `feature-schedule`.
+- Opt a screen in when its layout reacts to the width or the font: rows that wrap or stack, long names, button
+  rows, sheets. A screen whose layout only grows is checked enough in light and dark.
+- There is no dark narrow appearance. Until December 2026 one existed, and a dark narrow baseline never changed
+  without its `green-narrow` twin: the narrow layout is the same in both themes, and dark is checked at the phone
+  width.
+- The kit's previews show the states and extremes screens do not reach: disabled, in progress, errors, long text,
+  every tone and accent, the token sets. A kit component in its ordinary state is checked through the screens that
+  use it, so a kit preview that only repeats a screen's state does not belong in `shared/designsystem`.
+- As of December 2026: 1215 phone baselines (458 previews in light and dark, 299 of them also in `green-narrow`)
+  and 34 foldable ones, 118 MB in all. `shared/designsystem` has 93 previews and 279 baselines.
+
 ### Foldable windows
 
 Besides the phone appearances, a screen can be captured in three foldable windows, light only
@@ -100,11 +125,25 @@ screen). They run in every `shots` run, without `-Pshots.appearance=full`.
 
 - Only the shell chrome (`ShellBar`, `ShellDemoBanner`, `ShellPassSheet`) and one state of each tab root
   (`TodayScreen_now`, `ScheduleFeed_today`, `RecordbookScreen_semester`, `SportScreen_my-active`, `MeScreen_full`)
-  opt in, so the set stays small.
+  opt in, so the set stays small. The shell's `unfolded` captures show the tabs on the rail and Сегодня's capped
+  column (ADR 0045); the tab roots' captures are the screens alone, without the shell's chrome (`TodayScreen_now`
+  without its frame, so it is not capped there).
+- The compact chrome of a short window ([design](design.md#short-windows)) shows in the `cover` captures: the
+  48 dp root header and bar, the one-line demo banner, the pass sheet's code fitted to its height. `ShellScrolled`
+  (a `coverOnly` case of `ShellChromeScreenshotTest`) is the one capture in `cover` alone: Сегодня scrolled up, the
+  header gone. `ItmoPreview` provides a foldable appearance's size classes as `LocalWindowLayout`, so the tab roots'
+  `cover` captures have the compact header too; the phone appearances get a phone.
+- The two panes have `unfolded` captures only (`ShellPanesScreenshotTest`, real screens over their samples):
+  `ShellPaneList` (Зачётка beside its placeholder), `ShellPaneRecordbook` (Зачётка and a subject),
+  `ShellPaneSchedule` (Расписание and a person's card), `ShellPaneSettings` (`Настройки` and `О приложении`),
+  `ShellPaneProfile` (Профиль and `Друзья`).
+- A screen whose only wide concern is the capped content column opts in to `unfolded` alone: `wide` of
+  `@PreviewScreenshots` (`SettingsScreen_root`, `AppearanceScreen_default`, `RecordbookSubjectScreen_scores-bars`,
+  `CampusMap_search`). The 360 dp windows would only repeat the phone there.
 - Opt a screen in when a change touches how it uses the width or the height: the tab roots, a screen that gets a
   two-pane or width-capped layout, a sheet or a pager that must fit the cover screen. One state per screen is
   enough; the phone appearances keep covering the rest.
-- To opt in a preview, add its base name to `foldables` of the module's `@PreviewScreenshots`; a `:app` shell case
+- To opt in a preview, add its base name to `foldables` (or `wide`) of the module's `@PreviewScreenshots`; a `:app` shell case
   sets `foldable = true` (`ShellChromeScreenshotTest`). Then record the module and keep only the new
   `*_unfolded`, `*_cover` and `*_tall-flip` files (a record rewrites every file of the module; restore the
   untouched ones with `git checkout`). A foldable baseline of a preview that is no longer opted in fails the run
@@ -190,6 +229,101 @@ scripts/ios/test.sh --cleanup                                  # delete this che
   the style from its presenter, so a window test of a sheet sets it inside the
   sheet (`SheetScoresSnapshotTests`).
 - The last line is `test.sh: ios[-only|-ui|-kn|-build] PASS|FAIL <secs>s <sha>`.
+- Every test has an execution time allowance, so a hung test fails and the run
+  goes on ([iOS test timeouts](#ios-test-timeouts)).
+- Xcode prints a script phase's output only when the phase ends, so the log is
+  silent while Gradle builds the Kotlin framework. With `--ci` the script says
+  every 5 minutes of `build-for-testing` what the runner is doing
+  (`test.sh: still building: load ..., swap ...` and the heaviest processes), so
+  a build that stalls until the job's time limit shows where it stood. The
+  time allowance above covers tests only, not the build.
+- With `--ci` the script links the Kotlin framework with Gradle
+  (`:shared:ios:linkDebugFrameworkIosSimulatorArm64`) before `xcodebuild` and
+  stops the daemon. The runner has 7 GB and no swap: with that build running
+  inside `xcodebuild`, next to the compilation of the Swift packages, the
+  runner froze until the job's time limit. The script phase then finds the
+  framework up to date, and Gradle's output is in the log as it goes.
+
+### iOS test timeouts
+
+`scripts/ios/test.sh` runs `test-without-building` with `-test-timeouts-enabled YES` and one allowance as both the
+default and the maximum, locally and in CI:
+
+| Run | Allowance | Slowest test that passes |
+|---|---|---|
+| the default run and `--only` (`ITMOWidgetsTests`, `SnapshotTests`) | 2 minutes | about 9 s on a Mac, 15 s on the CI runner (window snapshots of sheets) |
+| `ui` (`UITests`) | 10 minutes | about 2.5 minutes on the CI runner (`NotificationTapUITests`, `ScheduleUITests`) |
+
+Xcode counts allowances in whole minutes. A test cannot raise its own `executionTimeAllowance` above the maximum.
+
+A test that runs longer fails like this, and the run ends with `FAIL` and the test among the failures:
+
+```text
+Test Case '-[SnapshotTests.QrPassSheetSnapshotTests testEmpty]' exceeded execution time allowance of 2 minutes. The test may have hung; ...
+Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches.
+```
+
+Xcode kills the test host and starts a new one for the remaining tests, so one hang costs about three minutes, not
+the run. (On a Mac with a Russian system language the message reads `2 минуты`.)
+
+To investigate a hang:
+
+- Xcode attaches a spindump of the whole simulator, taken when the allowance ran out, to the failed test in the result
+  bundle (`iosApp/build/test-results/<label>.xcresult`; CI uploads it as the `ios-results` artifact on failure). Export
+  it with `xcrun xcresulttool export attachments --path <bundle> --output-path <dir>`; `<dir>/manifest.json` names
+  the test of each `Spindump` file. In the spindump, find `Process: ITMOWidgets` (the host of the hosted tests) and its main
+  thread: the test's frame and what it is blocked in (a lock, a `drawHierarchy`, a run loop that keeps turning).
+- Look at the machine too: `uptime` and `ps -Ao pcpu,comm -r | head` during a run. A freshly booted simulator spends
+  its first minute or two on its own daemons (wallpaper posters, search, data migration) with the load average far
+  above the core count, while the first tests run.
+- Re-run the class alone (`--only SnapshotTests/<Class>`) to tell a test that always hangs from one that hung once.
+
+The test helpers wait only with a bound: `assertScreenAppearances` turns the run loop for a fixed `settle`, and
+swift-snapshot-testing gives up on a snapshot after 5 seconds with `Exceeded timeout of 5 seconds waiting for
+snapshot`. A new wait in a test needs a timeout of its own as well (`wait(for:timeout:)`, `waitForExistence`).
+
+### iOS snapshot appearances
+
+A snapshot test records a view in the appearances it passes to `assertAppearances` or `assertScreenAppearances`
+(`iosApp/Tests/SnapshotTests/Support/AssertAppearances.swift`), 375 pt wide:
+
+| Appearance | What it checks | Which tests |
+|---|---|---|
+| `light` | the layout at Dynamic Type L in the light theme | every test |
+| `dark` | the dark theme: contrast, surfaces, tints, the glass | the anchors and colour screens below |
+| `light-ax1` | Dynamic Type AX1: wrapping, stacking, truncation | the ones that opt in |
+| `dark-ax1` | both at once | the widgets' first state of each kind and `SampleSnapshotTests` |
+
+- Light only is the default, so a new test costs one capture. A test opts in with a named list: `.themed` (light and
+  dark), `.largeText` (light at L and AX1), `.themedLargeText` (both) or `.all` (all four).
+- Dark belongs to the anchors, the screens that show the theme's colours, and to screens whose point is colour:
+  - anchors: `TodaySnapshotTests` (every state), `ScheduleSnapshotTests` (the feed, and the lesson sheet as the
+    bottom sheet; not the month and friend sheets), `QrPassSheetSnapshotTests`, `SocialSnapshotTests` (the Профиль
+    tab only) and `WidgetSnapshotTests` (every widget: the theme is the point of a widget);
+  - colour: `AppearanceSnapshotTests` (the theme picker), `SpoilerCropSnapshotTests` (dark only, as the system's
+    photo editors are), `RecordbookSnapshotTests.testSemester` and `RecordbookSubjectSnapshotTests.testScoresFromBars`
+    (the points meters, the sport ring and the grade scale in their tones);
+  - the kit: `KitSnapshotTests` (the tones, the glass and prominent buttons), `DesignSystemSnapshotTests.testError`
+    and `testProgressButton`, since the one regression only dark showed was a kit button's label (below).
+- Opt in to AX1 when a layout reacts to the text size: settings rows and forms, rows with long names or values,
+  sheets whose text wraps, buttons that stack. A screen stays at L when an anchor already shows its components at
+  AX1: the shell's tab roots and sheet heights (`TodaySnapshotTests`, `ScheduleSnapshotTests`,
+  `QrPassSheetSnapshotTests`), the kit's timeline, the unavailable view of empty and error states
+  (`DesignSystemSnapshotTests`).
+- There is no dark AX1 outside the widgets and the harness proof: the AX1 layout is the same in both themes, and dark
+  is checked at L.
+- Why: from October to December 2026, 99 commits re-recorded iOS baselines. One changed dark baselines for a reason
+  light did not show, the label of the prominent button in the error and empty states of the dark theme (#400); the
+  other dark-only re-records were pixel for pixel the same. AX1 changed without L in the recordbook rows (#467), the
+  pass sheet (#631), the next-lesson widget and the room bookings (#766); those captures keep AX1. A dark AX1 baseline
+  never changed without its light AX1 or dark twin.
+- As of December 2026: 689 baselines (426 `light`, 155 `dark`, 95 `light-ax1`, 13 `dark-ax1`), 107 MB; 222 of them
+  are the widgets'. Before this rule, 1080 (426, 401, 133, 120), 177 MB.
+- Time on one Mac (one run each): the `SnapshotTests` target took 21.4 min before and 11.7 min after, the whole
+  test step of a local `scripts/ios/test.sh` 23.8 min before and 13.3 min after.
+- The `ios tests` CI job on `master` took about 50 minutes before this rule (49 min 47 s and 51 min 27 s in two
+  runs) and 36 min 33 s in the first run after it; of that, the `test.sh --ci` step took 47 min before and 34 min
+  after.
 
 ## Baseline profiles
 
@@ -220,6 +354,14 @@ folder, such as a module README, runs nothing. The macOS jobs share one setup,
 `.github/actions/ios-setup` (the pinned Xcode and XcodeGen, JDK, Gradle,
 `~/.konan`).
 
+Every CI job resolves Maven Central through Google's mirror first: both setup
+actions copy `.github/gradle/maven-central-mirror.init.gradle.kts` into the
+Gradle home, and it puts the mirror before `mavenCentral()` and before the
+Gradle Plugin Portal (which redirects to Maven Central for what it does not
+host) in every build. Maven Central answers the runners' shared addresses with
+429 whenever a job misses the Gradle home cache; an artifact the mirror lacks
+still comes from where it lives. Local builds are not affected.
+
 | Workflow | When | What |
 |---|---|---|
 | `ci.yml` | every PR into `master` | When an Android input changed: `app` (`:app:testGithubDebugUnitTest`, Konsist, the build-logic tests, the androidTest compile, `:app:assembleGithubDebug`) and `unit-shared` (the shared host tests); the screenshot tests of the changed modules (all of them in 3 shards when `designsystem`, `core`, `testing` or the build changed); `verifyIosKlibs` (the iOS main and test klibs). When an iOS input changed (`iosApp/`, `scripts/ios/`, an iOS source set, the build): `ios build` (`scripts/ios/test.sh --ci build`: checks, xcodegen, build-for-testing, no tests). `verify.sh checks` runs on every PR, docs-only included |
@@ -249,7 +391,11 @@ folder, such as a module README, runs nothing. The macOS jobs share one setup,
   goes untested.
 
 On failure the jobs upload test reports, screenshot diffs or the `.xcresult`
-as artifacts.
+as artifacts. Each nightly `ui` shard uploads `ui-<config>-<shard>-a<attempt>`
+with the full device logcat, the Gradle log and the `ui-report` lines, the
+instrumentation results and reports, and Espresso's screenshot of a failed
+view action (`view-op-error-<n>.png` under
+`app/build/outputs/connected_android_test_additional_output/`).
 
 ## Known flaky areas
 
@@ -262,6 +408,13 @@ as artifacts.
 - **Screenshot tolerance.** A curved edge or text that anti-aliases differently
   between macOS and Linux can exceed the tolerance after a font or Compose
   update; re-record on a Mac and check the diff.
+- **Sheets and dialogs.** A sheet (`ModalBottomSheet`) or a dialog is a window
+  of its own, added and focused a moment after `ShellProbe` names it, and again
+  after a recreation. Espresso's default root picked in that moment is the
+  activity's window, which never gets the focus back: the action fails with
+  `RootViewWithoutFocusException` after 10 s. Act on a sheet through its root,
+  `onView(isRoot()).inRoot(isDialog())`, which waits for its window and focus
+  (`MainActivityDeepLinkTest.closePass`).
 - **Network in tests.** The instrumented runner (`OfflineHostsTestRunner`)
   makes the real ITMO and Backend hosts fail at once; a test that hangs on the
   network is a bug in the test.
