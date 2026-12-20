@@ -19,6 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
@@ -48,20 +49,21 @@ class RequestsViewModelTest {
             listOf(
                 RequestRow(
                     5004, "Справка для военкомата", filed("13 декабря"), UiText.Dynamic("На рассмотрении"),
-                    open = true, notice = null,
+                    tone = RequestStatusTone.PENDING, notice = null,
                 ),
                 RequestRow(
                     5003, "Справка об обучении",
                     UiText.Res(RequestsStrings.requests_filed_updated, listOf("1 декабря", "3 декабря")),
-                    UiText.Dynamic("Обработана"), open = false, notice = "Справка готова: \"электронная копия\" приложена.",
+                    UiText.Dynamic("Обработана"), tone = RequestStatusTone.PROCESSED,
+                    notice = "Справка готова: \"электронная копия\" приложена.",
                 ),
                 RequestRow(
                     5002, "Заявление", filed("20 ноября"), UiText.Res(RequestsStrings.requests_status_unknown),
-                    open = true, notice = null,
+                    tone = RequestStatusTone.PENDING, notice = null,
                 ),
                 RequestRow(
                     5001, "Академическая справка", filed("20 октября 2025"), UiText.Dynamic("Обработана"),
-                    open = false, notice = null,
+                    tone = RequestStatusTone.PROCESSED, notice = null,
                 ),
             ),
             (state.content as RequestsContent.Shown).rows,
@@ -72,12 +74,54 @@ class RequestsViewModelTest {
     }
 
     @Test
-    fun onlyAProcessedStatusIsFinalAndEveryOtherNumberCountsAsOpen() = runTest(main.dispatcher) {
+    fun aRefusalKeepsTheListsLabelAndRequiresNoDetailsCall() = runTest(main.dispatcher) {
+        harness.answer = harness.fixture("my-processed.json").replace("Готово", "Заявка отклонена: нужна подпись")
+
+        val state = viewModel().also { advanceUntilIdle() }.uiState.value
+        val row = (state.content as RequestsContent.Shown).rows.single()
+
+        assertEquals(UiText.Dynamic("Обработана"), row.status)
+        assertEquals(RequestStatusTone.REJECTED, row.tone)
+        assertNull(state.open)
+        assertEquals(listOf(RequestsHarness.MY), harness.paths())
+    }
+
+    @Test
+    fun theListAndProfileCountOnlyTheTwoPendingRequestsOnlineAndFromDisk() = runTest(main.dispatcher) {
+        harness.answer = harness.fixture("my.json")
+            .replace("\"status\": 1,", "\"status\": 42,")
+            .replace("Справка готова: &quot;электронная копия&quot; приложена.", "Заявка отклонена, нужна подпись")
+            .replaceFirst("\"notice\": \"\"", "\"notice\": \"Заявка отклонена\u2014нет печати\"")
+        val count = UiText.Res(RequestsStrings.requests_open_count, listOf(2))
+
+        for (offline in listOf(false, true)) {
+            harness.offline = offline
+            val repository = harness.repository()
+            val list = RequestsViewModel(repository, harness.time)
+            advanceUntilIdle()
+            val state = list.uiState.value
+            val profile = RequestsProfileEntrySource(repository, harness.clock).observe().first()
+
+            assertEquals(count, state.open)
+            assertEquals(count, profile?.status)
+            assertEquals(offline, state.stale != null)
+            val rows = (state.content as RequestsContent.Shown).rows
+            assertEquals(2, rows.count { it.tone == RequestStatusTone.PENDING })
+            assertEquals(
+                listOf(5003L, 5001L),
+                rows.filter { it.tone == RequestStatusTone.REJECTED }.map { it.id },
+            )
+        }
+        assertTrue(harness.paths().all { it == RequestsHarness.MY })
+    }
+
+    @Test
+    fun aProcessedRequestAloneLeavesNoOpenCount() = runTest(main.dispatcher) {
         harness.answers("my-processed.json")
 
         val state = viewModel().also { advanceUntilIdle() }.uiState.value
 
-        assertEquals(listOf(false), (state.content as RequestsContent.Shown).rows.map { it.open })
+        assertEquals(RequestStatusTone.PROCESSED, (state.content as RequestsContent.Shown).rows.single().tone)
         assertNull(state.open)
     }
 

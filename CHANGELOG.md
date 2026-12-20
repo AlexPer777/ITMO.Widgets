@@ -6,11 +6,17 @@ publication or deployment.
 
 ## Unreleased
 
+- Профиль and Заявки и справки exclude rejected requests listed as `Обработана` from the count in work.
+  The list keeps the original label and marks refusals in red, including comments with a comma or dash after
+  `Заявка отклонена`. The sheet names a confirmed refusal in the heading, even without an office comment.
 - iOS snapshot tests wait for the alternative sign-in and bell sheets to appear before timing layout.
   A slow first presentation could otherwise leave a control missing in the image.
+- On iOS, the QR widget integration test starts the pass model without presenting an extra window.
+  The separate UI tests still exercise the sheet. Snapshot windows no longer request keyboard focus.
 - On dev, the Android and iOS [link editor](docs/features/resources.md#audience-preview)
-  compares a shared spreadsheet with the available groups. Choosing a suggested group or
-  keeping the current one does not publish the link. Private drafts are never previewed.
+  shows the share of each group found in a spreadsheet. The comparison runs in the
+  background, explains missing results and survives switching to only me and back.
+  A private draft never starts a check. Only saving submits the link.
 - Choosing who can see a link dismisses the keyboard on Android and iOS so there is room
   for the group list and its suggestions.
 - With a paired ITMO.Widgets agent, Android and iOS sync the selected sheet and calculation automatically.
@@ -24,6 +30,10 @@ publication or deployment.
 - Pairing and Devices now understand optional agent checks. Existing connections keep their permissions.
   The shared client mirrors the private sheet settings, link audience preview, agent check and sport
   refusal messages, and the disabled session delivery pilot. No sign-in or credentials are sent by this change.
+- The [agent renewal pilot](docs/features/connections.md#delivery-recovery) now handles lost replies
+  and cancellation racing an acknowledgement in shared tests. The apps still renew by QR.
+- Disconnecting a client ends the login that was current at revocation, not a stale one from the screen.
+  A missing ITMO.ID listing alone no longer counts as confirmation of logout.
 
 - For developers: `scripts/sync-backend-contract.sh` reads Backend's contract from either layout of the commit it is
   given: `contract/` at the root since Backend's Go port, with the version taken from the nearest release tag, and

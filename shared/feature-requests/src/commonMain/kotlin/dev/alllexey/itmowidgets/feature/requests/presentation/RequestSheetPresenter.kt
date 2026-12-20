@@ -43,8 +43,9 @@ internal object RequestSheetPresenter {
         // what is known now instead of the stale status.
         val gone = cancelUi is RequestCancelUi.Cancelled && request == null
         return RequestSheetUiState(
-            header = header(request, details, time)
-                ?.let { if (gone) it.copy(status = UiText.Res(RequestsStrings.requests_cancelled), open = false) else it },
+            header = header(request, details, time)?.let {
+                if (gone) it.copy(status = UiText.Res(RequestsStrings.requests_cancelled), tone = RequestStatusTone.PROCESSED) else it
+            },
             cancel = if (gone) (cancelUi as RequestCancelUi.Cancelled).copy(pill = false) else cancelUi,
             notice = request?.let(RequestsPresenter::notice),
             cancelQuestion = if (asking) question(request, details) else null,
@@ -115,15 +116,14 @@ internal object RequestSheetPresenter {
     /** The key of the file attached to the [index]-th entered field. */
     fun enteredKey(index: Int): String = "entered-$index"
 
-    private fun header(request: Request?, details: RequestDetails?, time: AcademicTimeProvider): RequestHeader? = when {
-        request != null -> RequestHeader(
-            name = request.name.trim(),
-            dates = RequestsPresenter.dates(request, time),
-            status = RequestsPresenter.status(request.statusName),
-            open = request.isOpen,
+    private fun header(request: Request?, details: RequestDetails?, time: AcademicTimeProvider): RequestHeader? {
+        val name = request?.name?.trim() ?: details?.name ?: return null
+        return RequestHeader(
+            name = name,
+            dates = request?.let { RequestsPresenter.dates(it, time) },
+            status = requestSheetStatus(request, details),
+            tone = requestStatusTone(request, details),
         )
-        details != null -> RequestHeader(details.name, null, RequestsPresenter.status(details.status), details.isOpen)
-        else -> null
     }
 
     private fun file(

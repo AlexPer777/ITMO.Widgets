@@ -17,6 +17,19 @@ it can retain a public key only after a verified approval and a matching registr
 obtain a key from Backend. An HTTP 409 with `update_required` means this pairing needs an app
 update, not that the account reached the device limit.
 
+## Delivery recovery
+
+`AgentDeliveryRecovery` is part of the disabled pilot, not the app graph. It neither signs in
+nor publishes an offer. `recover` reads the owner's delivery receipt and a fresh devices list.
+While the offer is pending it leaves both logins alone. `cancel` targets only the pending
+delivery the owner saw, then reads both sources again: the agent may have acknowledged it first.
+
+Only Backend's `cleanup` selects a login to end: the old one after acknowledgement or the proposed
+one after cancellation, rejection or expiry. It must not belong to an install, a connection or the
+phone itself. After ITMO.ID confirms logout, the phone reports that exact session to
+`itmo-delivery/closed`. A lost reply requires fresh reads, not another write. A change of owner
+stops recovery. A receipt alone never proves that a login is still active.
+
 ## Entry points
 
 - Профиль: the row «Устройства» before «Настройки» with the number of installs and live clients and a warning pill
@@ -57,8 +70,9 @@ only publication, never the network. A session change clears both lists.
 - Install sheet «Выйти на этом устройстве»: ends the install's `sid` at ITMO.ID (that app signs out at its next
   refresh), then `POST /api/users/me/installs/{id}/sign-out` drops its push.
 - Session sheet «Завершить вход» and «Завершить все другие входы»: `DELETE /api/account/sessions/{sid}`.
-- Reconciliation (plan 6.2): after every load the phone ends the open sessions of revoked connections and reports
-  `POST /api/users/me/connections/{id}/itmo-ended`; a `sid` ITMO.ID no longer lists is reported too.
+- Reconciliation (plan 6.2): after a fresh load the phone ends revoked clients' logins and reports
+  `POST /api/users/me/connections/{id}/itmo-ended` only after successful logout. The ITMO.ID list can lag:
+  a missing row alone does not confirm logout. A login still in use by a phone or live client is never a target.
 - Профиль counts exactly the rows «Этот телефон», «Мои устройства» and «Подключённые» (`Devices.shownCount`, with the
   last ITMO.ID listing of this screen); not «Другие входы в ITMO.ID», revoked clients or hidden installs.
 - After an action here, or a change from another screen (pairing, renewal, revoke), both sources load again at once
@@ -88,7 +102,8 @@ only publication, never the network. A session change clears both lists.
 - A confidential client (`app.verified`) says «Проверено ITMO.Widgets» under its name instead of its product line.
 - «Вход в ИТМО» shows for an agent, an MCP server and any client whose `itmoGrants` hold an `itmo:refresh:*` or
   `itmo:sso` grant (`Connection.holdsItmo`).
-- «Отключить»: `revoke`, then the phone ends the client's `sid` and reports `itmo-ended`; a failure is left to the
+- "Отключить": revoke access first. With a cookie, read the revoked connection again before ending its login:
+  a renewal can win between the dialog and disconnection. A failed read or logout leaves the login for
   reconciliation. Without a cookie the dialog says the sign-in ends when the device next calls.
 
 ## Pairing (`PairingViewModel`)
@@ -234,6 +249,8 @@ texts included, is in `strings_connections.xml`.
 
 - Core 2: `ConnectionsRequestTest`, `ConnectionsContractTest`, `ConnectionsVendoredFixturesTest`,
   `AcceptLanguageHeaderTest`, conformance.
+- Pilot: `AgentPairingPinsTest` and `AgentDeliveryRecoveryTest` use synthetic data for registration,
+  acknowledgement, cancellation, lost replies, logout and account changes.
 - Shared: `PairingViewModelTest` (grant card, `itmo:sso` confirmation, bundle v2 items, no sign-in without ITMO
   grants, renewal cards, the verified header, `identity`, the dev refresh grant with a second step, a session
   mismatch, the return page only after an App Link), `DevicesViewModelTest`, `ConnectedClientViewModelTest`
