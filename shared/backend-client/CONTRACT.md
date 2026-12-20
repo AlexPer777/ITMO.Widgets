@@ -33,14 +33,17 @@ push decoder needs no client instance.
 | `friends` | `friends`, `FriendsApi` | `GET /api/friends`, `GET /api/friends/requests/incoming` and `outgoing`, `POST /api/friends/{isu}/request`, `accept`, `reject` and `cancel`, `DELETE /api/friends/{isu}` | `B/docs/contracts/friendships.md` |
 | `sport` | `sport`, `SportApi` | `POST /api/sport/sign/sync`, `POST /api/sport/attempts/report`, `GET /api/sport/friends/sport-bookings`, `GET /api/sport/users/{isu}/bookings`, `GET /api/sport/auto-sign/limits`; under `/api/sport/free-sign` and `/api/sport/auto-sign` each: `GET entry/my`, `POST entry/create`, `entry/{id}/cancel`, `lesson/{lessonId}/cancel` and `lesson/{lessonId}/mark-satisfied`, `queue/current` (`GET` for free-sign, `POST` for auto-sign); under `/api/sport/sections`: `GET my`, `GET slots`, `POST create`, `{id}/occurrence` and `{id}/stop` | `B/docs/contracts/sport-automation.md`, `B/docs/contracts/privacy.md` |
 | `links` | `links`, `SubjectLinksApi` | `GET /api/subjects/{subjectId}/links`, `PUT /api/subjects/{subjectId}/links/pin`, `PUT` and `DELETE /api/links/{id}`, `PUT /api/links/{id}/vote`, `POST /api/links/{id}/report`, `GET /api/users/me/restrictions` | `B/docs/contracts/subject-links.md` |
+| `linksMatch` | `links`, `LinksMatchApi` | `POST /api/links/match` (shared links only) | `B/docs/contracts/subject-links.md` |
+| `sheetConnections` | `sheets`, `SheetConnectionsApi` | `GET /api/sheets/connections`, `PUT` and `DELETE` under `/{subjectId}/{periodKey}` | `B/docs/contracts/sheet-connections.md` |
 | `sheets` | `sheets`, `SheetRulesApi` | `GET` and `POST /api/links/{id}/sheet-rule` | `B/docs/contracts/sheet-rules.md` |
 | `reviews` | `reviews`, `TeacherReviewsApi` | `GET /api/teachers/{isu}/reviews`, `PUT` and `DELETE /api/teachers/{isu}/reviews/mine`, `GET /api/teachers/{isu}/reviews/hints`, `GET /api/teachers/summary-levels`, `PUT /api/reviews/{id}/vote`, `POST /api/reviews/{id}/report` | `B/docs/contracts/teacher-reviews.md` |
 | `device` | `device`, `DeviceApi` | `POST /api/device/register-device`, `DELETE /api/device/current` with a JSON body | `B/docs/contracts/notifications.md` |
 | `app` | `app`, `AppApi` | `GET /api/app/version-info` with the optional `platform` query | `B/docs/contracts/app-version.md` |
 | `schedule` | `schedule`, `ScheduleApi` | `POST /api/schedule/lessons/sync`, `GET /api/schedule/lessons/user/{isu}`, `GET /api/schedule/lessons/{pairId}/friends` | `B/docs/contracts/schedule.md`, `B/docs/contracts/privacy.md` |
-| `connections` | `connections`, `ConnectionsApi` | `POST /api/users/me/pair/{code}/open?protocol=2`, `POST /api/users/me/pair/{challengeId}/approve`, `GET /api/users/me/devices`, `PUT /api/users/me/connections/{id}/scopes`, `POST /api/users/me/connections/{id}/revoke`, `itmo-ended` and `itmo-closed`, `POST /api/users/me/installs/{instanceId}/sign-out` | `B/docs/contracts/connections.md` |
+| `connections` | `connections`, `ConnectionsApi` | `POST /api/users/me/pair/{code}/open?protocol=2&watch=1`, `POST /api/users/me/pair/{challengeId}/approve?watch=1`, `GET /api/users/me/devices?watch=1`, `PUT /api/users/me/connections/{id}/scopes?watch=1`, `POST /api/users/me/connections/{id}/revoke`, `itmo-ended` and `itmo-closed`, `POST /api/users/me/installs/{instanceId}/sign-out` | `B/docs/contracts/connections.md` |
+| `sessionDelivery` | `connections`, `SessionDeliveryApi` | `GET` and `POST /api/users/me/connections/{id}/itmo-delivery`, `POST` under `/cancel` and `/closed` | `B/docs/contracts/session-delivery.md` |
 | `moderationNotices` | `moderation`, `ModerationNoticesApi` | `GET /api/users/me/moderation-notices` | `B/docs/contracts/notifications.md` |
-| none | `push`, `FcmDecoder` | FCM data messages `FRIENDSHIP_EVENT_PAYLOAD`, `SPORT_FREE_SIGN_LESSONS_PAYLOAD`, `SPORT_AUTO_SIGN_LESSONS_PAYLOAD`, `DEVICE_CONNECTED_PAYLOAD`, `SPORT_AGENT_BOOKED_PAYLOAD`, `MODERATION_NOTICE_PAYLOAD` | `B/docs/contracts/notifications.md`, `B/docs/contracts/connections.md` |
+| none | `push`, `FcmDecoder` | FCM data messages `FRIENDSHIP_EVENT_PAYLOAD`, `SPORT_FREE_SIGN_LESSONS_PAYLOAD`, `SPORT_AUTO_SIGN_LESSONS_PAYLOAD`, `DEVICE_CONNECTED_PAYLOAD`, `SPORT_AGENT_BOOKED_PAYLOAD`, `SPORT_AGENT_REJECTED_PAYLOAD`, `CHECK_REQUEST_PAYLOAD`, `MODERATION_NOTICE_PAYLOAD` | `B/docs/contracts/notifications.md`, `B/docs/contracts/connections.md` |
 
 Wire types that two areas share (`UserProfile`, `UserData`, the vote and report requests) live in `common`; the
 transport (`http`), the `Json` and its serializers (`json`) and `BackendException` (`error`) are shared by every
@@ -78,11 +81,11 @@ serializer in the `json` package (13 Q7 (b)):
 
 | Policy | Serializer | Unknown value | Enums |
 |---|---|---|---|
-| Strict | `StrictEnumSerializer` | fails decoding | `RelationshipState`, `SharingVisibility`, `LinkVisibility`, `FriendshipEvent`, the request-only enums (`ReportReason`, `SportAttemptOutcome`, `PushPriority`) |
+| Strict | `StrictEnumSerializer` | fails decoding | `RelationshipState`, `SharingVisibility`, `LinkVisibility`, `FriendshipEvent`, `SheetConnectionChoice`, `CheckKind`, `DeliveryPhase`, the request-only enums (`ReportReason`, `SportAttemptOutcome`, `PushPriority`) |
 | Most restrictive | `FallbackEnumSerializer` | decodes as `ALL` | `RestrictionCapability` |
-| Display | `UnknownTolerantEnumSerializer` | decodes as `UNKNOWN` | `QueueEntryStatus`, `SportSectionOccurrenceState`, `LinkCategory`, `SubjectLinkStatus`, `TeacherReviewKind`, `TeacherReviewStatus`, `SummaryLevel`, `SummaryConfidence`, `SummaryScaleKind`, `SummaryScaleValue`, `PairingKind`, `ConnectionClient`, `ConnectionScope`, `ItmoStatus`, `ClientDeployment` |
+| Display | `UnknownTolerantEnumSerializer` | decodes as `UNKNOWN` | `QueueEntryStatus`, `SportSectionOccurrenceState`, `LinkCategory`, `LinkMatchLevel`, `SubjectLinkStatus`, `TeacherReviewKind`, `TeacherReviewStatus`, `SummaryLevel`, `SummaryConfidence`, `SummaryScaleKind`, `SummaryScaleValue`, `PairingKind`, `ConnectionClient`, `ConnectionScope`, `ItmoStatus`, `ClientDeployment` |
 
-`ConnectionClient`, `ConnectionScope` and `ItmoStatus` have wire values that are no Kotlin names (`agent`,
+`CheckKind`, `ConnectionClient`, `ConnectionScope` and `ItmoStatus` have wire values that are no Kotlin names (`agent`,
 `friends:read`, `ok`): their serializers override `wireName`. The sport `type` discriminator is strict as well. `UNKNOWN` is decode-only: encoding it fails, and inside a request
 that is a `BackendException.Contract` before anything is sent, so an app never offers to save a value it could not
 read (a link whose category is `UNKNOWN`). Consumers map `UNKNOWN` explicitly.
@@ -130,6 +133,9 @@ send them.
 | `X-App-Version` | `<versionName> (<build>); <platform>; <distribution>`, absent when `version` is `null` | `ClientVersion` |
 | `X-Client` | `kind=...; version=...; build=...; channel=...; source=...; commit=...; base=...; os=...; install=...`, absent when `client` is `null` | `ClientHeader` |
 | `Accept-Language` | the app's UI language (`ru`), so Backend's texts (scope titles) follow it; absent when `language` is `null` or blank | `language`, asked per request |
+
+Private sheet writes alone also send a single strong `If-Match` tag: the quoted generation and revision
+of the snapshot. Backend returns the same fields in the body. A 409 never triggers an automatic HTTP retry.
 
 `X-App-Version` names the build only, in printable ASCII: Android sends
 `<versionName> (<versionCode>); android; github|play` (`NetworkModule.provideClientVersion`), iOS
@@ -179,13 +185,16 @@ itself.
 
 ## Fixtures
 
-Backend records golden fixtures of what its routes answer and what clients send (`B/src/test/resources/contract/`)
-and an OpenAPI snapshot (`B/docs/openapi.json`). This module tests against a vendored copy of both:
+Backend records golden fixtures of what its routes answer and what clients send (`B/contract/`; a commit of the
+Kotlin Backend has them in `B/src/test/resources/contract/`) and an OpenAPI snapshot (`B/docs/openapi.json`). This
+module tests against a vendored copy of both:
 
 - `src/commonTest/resources/contract/` is generated by `scripts/sync-backend-contract.sh <backend-sha>`: Backend's
-  contract directory byte for byte (`http/<area>/`, `requests/`, `fcm/`, `index.json`, `README.md`), the snapshot
-  as `openapi.json` and `BACKEND_COMMIT` (the full SHA on line 1, then Backend's version and the commit date). The
-  commit must be on Backend's `dev` and not older than the recorded one (`--allow-older` goes back).
+  contract directory byte for byte (`http/<area>/`, `requests/`, `fcm/`, `errors/`, `index.json`, `README.md`), the
+  snapshot as `openapi.json` and `BACKEND_COMMIT` (the full SHA on line 1, then Backend's version and the commit
+  date). The version is the nearest release tag (`v*`) the commit descends from, the release it builds on; for a
+  commit of the Kotlin Backend it is the version line of its `build.gradle.kts`. The commit must be on Backend's
+  `dev` and not older than the recorded one (`--allow-older` goes back).
 - Never edit the copy by hand, and never hand-merge a rebase conflict in it: rerun the script with the newer
   commit. `scripts/sync-backend-contract.sh --check` re-extracts the recorded commit and fails on any drift.
 - A Backend pull request that changes a fixture or the snapshot names it in a `Contract change:` line; a client
@@ -203,7 +212,7 @@ and an OpenAPI snapshot (`B/docs/openapi.json`). This module tests against a ven
 
 1. Pick a Backend commit on Backend's `dev` whose pull request named a `Contract change:`.
 2. Run `scripts/sync-backend-contract.sh <backend-sha>`, then `scripts/sync-backend-contract.sh --check`. The script
-   only reads Backend's clone; a commit the clone lacks exits 2 with the fetch command to run.
+   only reads Backend's clone; a commit or a release tag the clone lacks exits 2 with the fetch command to run.
 3. Run the module's tests. A new route or field fails conformance until it is mirrored in its area (or listed in
    `NotMirrored` with its reason); a new fixture fails `VendoredContractTest` until an area claims it.
 4. When the snapshot ships a field from `PendingBackendFields`, its entry fails: delete it in the same change.
@@ -222,7 +231,8 @@ and an OpenAPI snapshot (`B/docs/openapi.json`). This module tests against a ven
   non-null property without a default is `required`, a property Backend may send as `null` is nullable, enum
   constants except `UNKNOWN` equal the schema's `enum` (all of them when Backend's enum names `UNKNOWN` too, as
   `PushPriority`), a nested model names the same schema, and the sealed sport
-  types have the schema's `oneOf` with the `type` values `free` and `auto`. A model that reaches an unlisted model
+  types have the schema's `oneOf` with the `type` values `free` and `auto`. For a private sheet calculation each
+  inline `kind` or `op` variant must have the same fields. Unused fields may be null. A model that reaches an unlisted model
   or enum fails, so a new top-level request or answer type joins `WireModels`.
 - `PendingBackendFields` lists the client fields Backend has not shipped yet, each with its reason;
   `PendingBackendRoutes` and `PendingBackendQueries` do the same for a route and a query parameter. All three are

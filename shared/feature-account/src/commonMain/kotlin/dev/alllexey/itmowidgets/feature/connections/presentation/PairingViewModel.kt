@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.alllexey.itmowidgets.core.connections.PairLink
 import dev.alllexey.itmowidgets.core.result.AppError
+import dev.alllexey.itmowidgets.core.session.SessionRepository
+import dev.alllexey.itmowidgets.core.session.SessionState
 import dev.alllexey.itmowidgets.core.text.UiText
 import dev.alllexey.itmowidgets.core.text.toUiText
 import dev.alllexey.itmowidgets.core.time.AcademicTimeProvider
@@ -34,10 +36,17 @@ import dev.alllexey.itmowidgets.feature.connections.domain.PairingRequest
 import dev.alllexey.itmowidgets.feature.connections.domain.PairingResult
 import dev.alllexey.itmowidgets.feature.connections.domain.PairingSealer
 import dev.alllexey.itmowidgets.shared.feature.account.AccountStrings
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -58,15 +67,22 @@ import kotlinx.coroutines.launch
  * link that came as an App Link, the registry's https `returnUrl` opens once and the result offers it again.
  */
 class PairingViewModel(
-    private val handle: SavedStateHandle,
+    handle: SavedStateHandle,
     private val pairing: PairingRepository,
     private val signIn: ClientSignIn,
     private val sealer: PairingSealer,
     private val devices: DevicesRepository,
     private val logins: ItmoLoginsRepository,
     private val time: AcademicTimeProvider,
+    private val sessions: SessionRepository,
+    private val appScope: CoroutineScope,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow<PairingUiState>(PairingUiState.Input(handle[KEY_TEXT] ?: ""))
+    init {
+        // Drop text saved by an older version, including partial and unsubmitted links.
+        handle.remove<String>("pairing_text")
+    }
+
+    private val _uiState = MutableStateFlow<PairingUiState>(PairingUiState.Input())
     val uiState: StateFlow<PairingUiState> = _uiState.asStateFlow()
     private var job: Job? = null
 
@@ -86,7 +102,6 @@ class PairingViewModel(
 
     fun onTextChanged(text: String) {
         if (_uiState.value !is PairingUiState.Input) return
-        handle[KEY_TEXT] = text
         _uiState.value = PairingUiState.Input(text)
     }
 
@@ -111,7 +126,6 @@ class PairingViewModel(
             _uiState.value = current.copy(error = UiText.Res(AccountStrings.pair_link_unknown))
             return
         }
-        handle[KEY_TEXT] = ""
         fromAppLink = appLink
         open(parsed)
     }
@@ -135,7 +149,7 @@ class PairingViewModel(
         val opened = request ?: return
         if (current.busy || current.ask != null || grantId !in choice) return
         val grant = opened.grants.firstOrNull { it.id == grantId } ?: return
-        if (grant.required || !grant.mintable) return
+        if (grant.required || !grant.mintable || !grant.sessionSelected) return
         if (grantId == ItmoGrants.SSO && checked) {
             _uiState.value = current.copy(
                 ask = ConfirmAsk(
@@ -147,6 +161,9 @@ class PairingViewModel(
             return
         }
         choice = choice + (grantId to checked)
+        if (!checked && grant.itmo) {
+            choice = choice + opened.grants.filter { it.watchSession == grantId }.associate { it.id to false }
+        }
         _uiState.value = withGrants(current, opened)
     }
 
@@ -342,7 +359,7 @@ class PairingViewModel(
 
     /** [current] with the switches, the note, the button and [PairingUiState.Confirm.ready] of the present choice. */
     private fun withGrants(current: PairingUiState.Confirm, opened: PairingRequest): PairingUiState.Confirm {
-        val shown = shownGrants(opened)
+        val shown = shownGrants(opened).filter { it.sessionSelected }
         val granted = granted(opened)
         val signs = granted.any(ItmoGrants::isItmo)
         val web = opened.client == ClientType.WEB
@@ -385,7 +402,7 @@ class PairingViewModel(
      * the ITMO grants and `identity` the connection already holds; never an ITMO grant this version cannot mint.
      */
     private fun granted(opened: PairingRequest): List<String> = opened.grants.filter { grant ->
-        grant.mintable && when {
+        grant.mintable && grant.sessionSelected && when {
             grant.id in choice -> choice[grant.id] == true
             grant.required -> true
             else -> opened.kind == PairingKind.RENEW && grant.renewable && grant.held == true
@@ -401,7 +418,10 @@ class PairingViewModel(
 
     private val Grant.mintable: Boolean get() = !itmo || ItmoGrants.isKnown(id)
 
-    private val Grant.initiallyOn: Boolean get() = mintable && (required || id != ItmoGrants.SSO)
+    private val Grant.sessionSelected: Boolean get() = watchSession?.let { choice[it] == true } ?: true
+
+    private val Grant.initiallyOn: Boolean
+        get() = mintable && (required || id != ItmoGrants.SSO && watchSession != ItmoGrants.SSO)
 
     private fun Grant.toSwitch(checked: Boolean): GrantSwitch {
         val (title, description) = when (id) {
@@ -490,6 +510,7 @@ class PairingViewModel(
             session = ItmoSessionRef(session.sid, session.expiresAt),
             granted = granted,
         )
+        val owner = sessions.state.value
         return when (val approved = pairing.approve(opened, approval)) {
             is PairingResult.Failure -> {
                 // The new session reached nobody; end it so it does not linger on id.itmo.ru.
@@ -498,7 +519,7 @@ class PairingViewModel(
             }
             is PairingResult.Success -> {
                 previous?.itmo?.sid?.takeIf { it != session.sid }?.let { logins.end(listOf(it)) }
-                devices.refresh()
+                refreshAfterApproval(opened, approved.value, owner)
                 done(opened, session)
             }
         }
@@ -543,12 +564,38 @@ class PairingViewModel(
             session = null,
             granted = if (opened.protocol >= 2) granted(opened) else null,
         )
+        val owner = sessions.state.value
         _uiState.value = when (val approved = pairing.approve(opened, approval)) {
             is PairingResult.Failure -> pairingFailure(approved.error)
             is PairingResult.Success -> {
-                devices.refresh()
+                refreshAfterApproval(opened, approved.value, owner)
                 done(opened, null)
             }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun refreshAfterApproval(opened: PairingRequest, id: Uuid, owner: SessionState) {
+        if (opened.client != ClientType.AGENT || opened.kind != PairingKind.CONNECT) {
+            devices.refresh()
+            return
+        }
+        if (owner !is SessionState.SignedIn || owner.demo) return
+        // The agent claims every two seconds. Only then is it listed. Outlive the sheet, not the phone's session.
+        val state = sessions.state
+        val repository = devices
+        fun listed() = repository.devices.value?.connections.orEmpty().any { it.id == id }
+        appScope.launch {
+            state.mapLatest { current ->
+                if (current !== owner) return@mapLatest
+                // One fallback for a slow claim, only if the new connection is still absent.
+                for (wait in listOf(3.seconds, 6.seconds)) {
+                    delay(wait)
+                    if (state.value !== owner || listed()) break
+                    repository.refresh()
+                    if (listed()) break
+                }
+            }.first()
         }
     }
 
@@ -618,8 +665,4 @@ class PairingViewModel(
         ),
         next = next,
     )
-
-    private companion object {
-        const val KEY_TEXT = "pairing_text"
-    }
 }

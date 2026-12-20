@@ -327,6 +327,29 @@ class SportSignViewModelTest {
     )
 
     @Test
+    fun searchingInsideASportNameKeepsMyQueueAndBookingAndResetExitsAnEmptySearch() = runTest(main.dispatcher) {
+        val football = SectionName("Мини-футбол")
+        emitCatalog(
+            lessonOn(1, day = 9, hour = 9).full().copy(sectionName = football, signEntry = SportCardFixtures.entry()),
+            lessonOn(2, day = 9, hour = 11).copy(sectionName = football, signed = true),
+            lessonOn(3, day = 9, hour = 15).copy(sectionName = SectionName("Теннис")),
+        )
+        val viewModel = viewModel()
+        viewModel.selectDate(LocalDate(2026, 9, 9))
+        viewModel.setQuery("футб")
+        advanceUntilIdle()
+        assertEquals(listOf(false, true), viewModel.day().rows.map { assertIs<SportRowAction.Status>(it.action).booked })
+
+        viewModel.setQuery("футбб")
+        advanceUntilIdle()
+        viewModel.onEmptyAction(checkNotNull(viewModel.day().empty?.action))
+        advanceUntilIdle()
+        assertEquals("", viewModel.uiState.value.query)
+        assertEquals(LocalDate(2026, 9, 9), viewModel.selectedDate())
+        assertEquals(3, viewModel.day().rows.size)
+    }
+
+    @Test
     fun anEmptyDayLeadsToTheNextOneAndAFilteredOneToTheReset() = runTest(main.dispatcher) {
         emitCatalog(lessonOn(4, day = 10))
         val viewModel = viewModel()
@@ -510,6 +533,19 @@ class SportSignViewModelTest {
             SportPrompt.Info(UiText.Res(SportStrings.sport_auto_sign_limit_reached, listOf("12 сент. 2026 г., 09:00:00"))),
             viewModel.uiState.value.prompt,
         )
+    }
+
+    @Test
+    fun aZeroLimitExplainsWhyAutoSignIsOffWithoutPromisingADate() = runTest(main.dispatcher) {
+        data.limits = SportAutoSignLimits(limit = 0, available = 0, nextAvailableAt = Instant.parse("2026-10-08T09:00:00+03:00"))
+        emitCatalog(lessonOn(7, day = 9).predicted())
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.onSheetAction(7, SportBookingAction.AUTO)
+        advanceUntilIdle()
+
+        assertEquals(SportPrompt.Info(UiText.Res(SportStrings.sport_auto_sign_disabled)), viewModel.uiState.value.prompt)
     }
 
     @Test

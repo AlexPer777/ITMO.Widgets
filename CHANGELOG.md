@@ -6,29 +6,72 @@ publication or deployment.
 
 ## Unreleased
 
+- iOS snapshot tests wait for the alternative sign-in and bell sheets to appear before timing layout.
+  A slow first presentation could otherwise leave a control missing in the image.
+- On dev, the Android and iOS [link editor](docs/features/resources.md#audience-preview)
+  compares a shared spreadsheet with the available groups. Choosing a suggested group or
+  keeping the current one does not publish the link. Private drafts are never previewed.
+- Choosing who can see a link dismisses the keyboard on Android and iOS so there is room
+  for the group list and its suggestions.
+- With a paired ITMO.Widgets agent, Android and iOS sync the selected sheet and calculation automatically.
+  Settings are shared across the account, not per agent. Scores, rows and manually selected classmates
+  stay local. Disconnecting the last agent clears the server copy. See [sheet scores](docs/features/sheet-scores.md#sync-boundary).
+- The phone picks up a newly claimed agent after the pairing screen closes. Sheet edits reuse the
+  last server reply. A quick disconnect also withdraws the first upload once it is confirmed.
+- On Android and iOS, a slow list request no longer undoes a pairing, permission change or
+  disconnection on the Devices screen. Signing out clears both device and login lists.
+
+- Pairing and Devices now understand optional agent checks. Existing connections keep their permissions.
+  The shared client mirrors the private sheet settings, link audience preview, agent check and sport
+  refusal messages, and the disabled session delivery pilot. No sign-in or credentials are sent by this change.
+
+- For developers: `scripts/sync-backend-contract.sh` reads Backend's contract from either layout of the commit it is
+  given: `contract/` at the root since Backend's Go port, with the version taken from the nearest release tag, and
+  `src/test/resources/contract/` with the `build.gradle.kts` version for a commit of the Kotlin Backend. The
+  vendored copy now tracks Backend 1.24.0; the JSON fixtures and OpenAPI snapshot are unchanged.
 - `Стипендия` in Профиль on Android and iOS: like `Оплата обучения`, the row shows no amount, and it opens the
   assigned scholarships with their periods and the payments by month with each month's total; a tap on a payment
   unfolds what it was made of. Earlier academic years fold into `Прошлые годы`. Kept on the phone for offline; the
   masked bank account my.itmo sends is never kept or shown. The row is hidden for a student with no payment and no
   assigned scholarship. The demo shows a few fictional months (#591) ([docs](docs/features/finances.md#scholarship)).
+- A paired agent can [wake the phone](docs/features/notifications.md#requested-checks) to recheck
+  the schedule, grades, sheet inputs or pass. No extra alert or change to periodic intervals.
+  Overlapping checks no longer announce the same change twice, including morning delivery on iOS.
+  A sport refusal reported by the agent shows the result without retrying the booking.
 - A new scholarship payment reaches the bell and a notification of `Общежитие и оплата` (`Стипендия зачислена` with
   the date and amount; the lock screen shows the title only), found by the background check once a day; the first
   load only remembers the history. Android and iOS
   ([docs](docs/features/finances.md#scholarship-bell-and-notification)).
+- Pairing on Android and iOS: when a client needs a newer app, show the update message instead of
+  the device limit. Renewing a sign-in still requires a QR ([pilot](docs/adr/0051-agent-session-renewal.md)).
+- Pairing links no longer enter saved navigation or input state. If ITMO.ID gives the client
+  tokens without a session id, the app requests logout instead of leaving an unusable login open.
 - For developers: route `AppRoutes.Scholarship`, entry action `ACTION_OPEN_SCHOLARSHIP`, `AppIcon.ACCOUNT_BALANCE`;
   MyItmoApi 2.8.0 (`getScholarshipPayouts`, `getScholarshipAssignments`).
 
+- Sheet scores on Android and iOS: a late check no longer overwrites a newly saved total or reports a
+  change for a replaced connection. The [local file](docs/features/sheet-scores.md#storage) now dates
+  the user's choice separately from the last reading.
 - Sport queue on iOS: a booking or My ITMO's refusal now always alerts (a banner with a sound; it respects a Focus), even when
   Backend sends the attempt as a passive notification; an attempt that decided nothing stays at the level Backend
   sent, a passive one without a sound, so a later Backend can make those attempts quiet cards. When the extension's
   time runs out after My ITMO answered, the booking or refusal is shown instead of `Освободилось место на занятии`
   (#792) ([docs](docs/features/notifications.md#ios-sport-alert)).
+- Sheet scores: explain when a link is under review or no longer shared. Keep manual totals available and
+  avoid starting an analysis against an unpublished edit on Android and iOS.
 - Session on Android and iOS: while `Сдано N из M` shows in Зачётка, the hero also names the next exam or credit
   from the own schedule under it, `Ближайший экзамен` with the subject, `пт, 15 января, 10:00 · 1229, Ломо` and
   the consultation before it; a tap opens the subject. The subject page's `Баллы` lists that subject's exam or credit
   ahead and its consultation, each opening the lesson sheet. The schedule is read ten weeks ahead in one request;
   nothing is added when no exam is ahead. The demo has its three exams with consultations in the session (#590)
   ([docs](docs/features/recordbook.md#next-exam)).
+- Schedule on Android and iOS: ITMO holidays and common study breaks appear as named date ranges without
+  hiding classes, sport or room bookings. The feed corrects the one-week offset in My ITMO when it can be
+  checked against the [academic calendar](docs/features/schedule.md#the-feed).
+- Android: shared animated disclosures for requests, bookings, scholarships, housing and tuition. Offline rows
+  stay legible under their update time. Empty days use compact rows in the schedule and a single empty state on
+  Today. Profile, messages, contacts and update notes have clearer headings and fewer icon tiles. Subject tabs,
+  friend actions and dialog buttons adapt to narrow screens and larger fonts.
 - Every request of My ITMO's catalog is filed in the app on Android and iOS, not only the simple certificates:
   file fields (a document or a photo, uploaded at once, with progress, retry, replace and remove, up to 25 MB),
   repeatable blocks with their own errors, dictionaries searched as one types, several options, and the template's
@@ -46,12 +89,16 @@ publication or deployment.
   well as the coworkings, so no room sends the student to my.itmo.ru any more; the days, the competing requests and
   the participants follow each room's group and category. The demo books its halls and every third classroom in the
   form too, and still sends nothing ([docs](docs/features/map.md#which-rooms-the-app-books)).
+- Sport: the day and search keep own bookings and active queues even when the lesson is not open for free
+  attendance. Resetting empty results also clears the search. Bound repeats keep their queue without a prototype.
 - Спорт: a status area in `Моё` under the points ring on Android and iOS: `Попыток записи: 13 из 25` (in the error
   tone when none are left or My ITMO does not allow sign-ups), the health group as My ITMO names it, and while there is
   a debt `Долг: нужно 20 баллов`, whose sheet tells the points, the special attempts and that visits clear it. A part
   My ITMO did not answer is hidden. The lesson sheet says under `Записаться` that signing up spends an attempt and how
   many are left. A debt also puts `Закройте долг по физкультуре` into Сегодня's `Нужно сделать`, from the answer kept
   by the Спорт tab, with no request of its own (#589) ([docs](docs/features/sport.md#screens)).
+- Sport on Android and iOS: the next auto-booking date is an estimate. If the server disables new auto-bookings,
+  the app explains that instead of showing a date ([docs](docs/features/sport.md#queue-timing-and-limits)).
 - Own room bookings in the schedule, Сегодня and the schedule widgets on Android and iOS: a row of its day with the
   room and the event, `ждёт согласования` until agreed, rejected and cancelled ones left out; never the next lesson
   and not counted; a tap opens the room on the map. `Брони аудиторий` in Настройки -> Разделы turns the rows off
@@ -60,9 +107,14 @@ publication or deployment.
   nearest on top, then the past and cancelled ones folded, each with its room, day and hours, event, organizer or
   co-bookers and status; read-only, kept on the device for offline, a fixture in the demo
   ([docs](docs/features/booking.md)).
+- Android and iOS: a late [QR pass](docs/features/qr.md#data) reply can no longer bring back a
+  previous account's pass after sign-out or replace a newer code from the same session.
 - iOS: a placed QR widget gets a new pass in the background: when iOS wakes the app, or the app opens, and the pass
   is older than an hour, the app fetches it again, as Android's hourly refresh does, though iOS decides how often
   that happens.
+- Android: pull down on a person card to refresh it. The Profile tab picks up the contact icons from a
+  refreshed own card without copying private ISU contact values. On both platforms an earlier lookup can no
+  longer bring back outdated contacts after a newer directory response or sign-out.
 - Профиль has `Заявки и справки` for every student: the own requests from My ITMO, newest first, with the date filed
   and updated, My ITMO's own status and the office's comment in full, kept on the phone for offline. The row and the
   screen title say how many requests are in work, counting every request whose status is not known to be final.
@@ -106,6 +158,8 @@ publication or deployment.
   opens the photo picker and a square crop with rotate; `Сбросить изображение спойлера` brings the noise back. The
   picture stays on the phone, survives sign-out as on Android, and shows in full colour; tinted and clear home
   screens keep the noise.
+- Android and iOS: the connection step and consent sheet explain that on new server accounts accepted friends
+  see the day and month of birth. Existing accounts keep their audience, including an unchosen (hidden) one (#736).
 - Сегодня: the route button of a lesson names the building in short, `1506, Кронва`, like the lesson rows.
 - Campus map: the card of a room MyITMO lets students book shows the bookable days and the picked day from 08:00 to
   23:00 in half hours, free and busy, with the free time in words; a new place chip `Можно забронировать` lists such
@@ -151,6 +205,10 @@ publication or deployment.
   grows from 206 dp to 230 dp, 278 dp once the header has scrolled away. The `Пропуск` sheet fits the code to the
   height left under the holder (down to 160 dp), so the whole code shows without scrolling there and on a phone in
   landscape (ADR 0045, #728).
+- Android: restore the pass image and tap action after an interrupted QR widget animation.
+- A delayed schedule response no longer replaces a newer lesson, its type or an empty day.
+  On Android the minute tick also keeps a newer [schedule widget](docs/features/widgets.md#schedule-widgets)
+  snapshot, lesson colours and next refresh time.
 - Android widgets: from Android 12 every widget declares its default cells (`targetCellWidth`/`Height`: the cards
   and the day 4 x 4, the next lesson, the list and sport 4 x 2, the QR pass 2 x 2) and a largest size
   (`maxResizeWidth` 640 dp, the QR pass 400 x 400 dp). The QR widget redraws from its cache when it is resized and
@@ -178,6 +236,11 @@ publication or deployment.
 - For developers: in CI `scripts/ios/test.sh` links the Kotlin framework before `xcodebuild` and stops the Gradle
   daemon, so the two heaviest parts of the iOS build take turns on the 7 GB runner instead of freezing it
   ([docs](docs/testing.md#ci)).
+- For developers: in CI `scripts/ios/test.sh` boots the simulator before the tests and, when the tests print nothing
+  for 5 minutes, says the load, the heaviest processes and where the host app stands; a job stopped by its time limit
+  uploads its results too ([docs](docs/testing.md#ci)).
+- The iOS BARS cookie export test uses a private WebKit store in memory. It no longer clears the simulator's
+  sign-in cookies or waits for WebKit to write them to disk (#737).
 
 ## 2.3.9 — 2026-12-13
 

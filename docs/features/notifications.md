@@ -7,6 +7,42 @@ and the notification contract. Feature handlers are `FcmPayloadHandler`
 bindings (`di/ComponentBindingsModule.kt`). Local checks post through the same
 contract ([schedule changes](#schedule-changes), [marks](#marks)).
 
+## Requested checks
+
+[ADR 0049](../adr/0049-agent-hints.md) describes the optional agent hint.
+`CHECK_REQUEST_PAYLOAD` is a silent wake-up, not a notification. Its `kinds`
+select local checks: `schedule`, `marks` (My ITMO only), `bars`, `sheets` and
+`qr`. `CheckPush` accepts one to five entries, runs each once and rejects the
+whole batch on an unknown kind. It never trusts a mark, pass or change
+from the agent. Both phones check the current non-demo session, recipient,
+credentials and services opt-in before doing work. Ordinary periodic runs
+remain the fallback if the hint is missed, expires or fails.
+
+- Android: `RequestedChecks.enqueue` stores the recipient, receipt time, expiry and
+  selected sources only. `requested-checks` is separate from `fcm-messages`,
+  expedited from API 31 with normal work out of quota. The same processing
+  tag cancels both queues on sign-out. The queue and the checks share the
+  remaining [FCM TTL](https://firebase.google.com/docs/reference/android/com/google/firebase/messaging/RemoteMessage),
+  capped at five minutes from sending. Missing or future send times are invalid.
+  A cold worker reads the current identity without registering a device.
+  It accepts the first matching sign-in during startup, not a session
+  replacement, even for the same account.
+- iOS: `IosBackgroundRefresh.runCheckPush` uses the same `runRequested` runner.
+  APNs enforces the five-minute expiration. When a send timestamp is present
+  the app also checks it; an invalid timestamp drops the batch. The remaining
+  lifetime bounds the 25-second refresh budget, including time spent waiting
+  for another refresh. The requested run changes neither
+  due dates nor retry counters. Both paths wait for the saved session
+  inside that deadline. Skip personal steps on sign-out or a session
+  change without advancing their due dates. The notifier rechecks the
+  session before posting, including after resolving localized text.
+- A schedule hint also refreshes placed widgets and asks for a calendar
+  sync when enabled. Mark sources share one digest. A QR hint bypasses
+  the one-hour freshness rule without a notification.
+- After posting or scheduling a digest, finish marking its records as
+  notified even if the run is cancelled. Only this local write survives
+  cancellation, not a subsequent sign-in reminder.
+
 ## Wire contract
 
 A data message: `data` holds the `{type, payload}` envelope from Core
@@ -16,7 +52,8 @@ an older Backend has none and is booked as before. Types: `SPORT_FREE_SIGN_LESSO
 (`SportSignPushHandler`, `QueueKind.FREE`/`AUTO`), `FRIENDSHIP_EVENT_PAYLOAD`
 (`FriendshipPushHandler`; an acceptance by a woman reads «приняла вашу заявку», by the actor's `gender`), `DEVICE_CONNECTED_PAYLOAD` (`DeviceConnectedPushHandler`: `Подключено новое
 устройство`, the client's name or the site, opens `Устройства`) and `SPORT_AGENT_BOOKED_PAYLOAD`
-(`SportAgentBookedPushHandler`: `Вы записаны на спорт` with `записал «<agent>»`, nothing booked) and
+(`SportAgentBookedPushHandler`: `Вы записаны на спорт` with `записал «<agent>»`, nothing booked),
+`SPORT_AGENT_REJECTED_PAYLOAD` (a final refusal for one lesson, no retry or attempt report), and
 `MODERATION_NOTICE_PAYLOAD` (`ModerationNoticePushHandler`, [moderation](#moderation)). iOS shows
 Backend's alert for a new connection (`notification_device_connected_title`, `_agent`, `_web`) and rewrites the
 agent's booking with `notification_sport_agent_booked`. Unknown types and malformed payloads are logged by
@@ -24,7 +61,7 @@ type only and ignored; payloads above 4 KB (`FcmPayloadDispatcher.MAX_PAYLOAD_BY
 
 ## Flow
 
-1. `MyFirebaseMessagingService.onMessageReceived` enqueues `FcmMessageWorker`
+1. Except for [requested checks](#requested-checks), `MyFirebaseMessagingService.onMessageReceived` enqueues `FcmMessageWorker`
    (`FcmWork.receive`): a serialized unique chain (`fcm-messages`, append) with
    a network constraint, so Firebase's short callback cannot interrupt a
    booking and two pushes never book the same lesson concurrently. The input
@@ -66,8 +103,9 @@ type only and ignored; payloads above 4 KB (`FcmPayloadDispatcher.MAX_PAYLOAD_BY
 Each sport queue push with an `attempt` key leaves one report per pushed lesson (Backend's
 [sport automation contract](https://github.com/alllexey-dev/itmo-widgets-backend/blob/dev/docs/contracts/sport-automation.md#attempt-reports);
 `POST /api/sport/attempts/report`,
-`SportAttemptReportRequest`): diagnostics only, so Backend can tell a push that never reached the phone from one the
-phone could not book. A report never changes the booking or the queue.
+`SportAttemptReportRequest`). The report does not make a My ITMO booking. It is diagnostic only until the
+[server update](sport.md#after-the-server-update); after that, Backend also uses it to time retries and a
+`BOOKED` report can close the reporting owner's matching queue entry.
 
 - Fields: `attempt` as received, `lessonId`, `outcome`, `reason`, `receivedAt` (Firebase handed the message over, or
   the iOS extension's `didReceive`), `startedAt` (the push's work began), `finishedAt` (MyITMO's answer or the decision
@@ -88,8 +126,7 @@ phone could not book. A report never changes the booking or the queue.
 | `SKIPPED` | `malformed` | the lesson entry does not decode or has no section name, but has a positive `id` |
 | `SKIPPED` | `already_booked` | MyITMO refused and the personal calendar has the lesson: another device of the account or the student booked it first |
 
-A refusal whose calendar check fails is `FAILED` with the reason of that failure. `already_booked` is not among the
-codes Backend's contract lists; Backend stores any code of the pattern.
+A refusal whose calendar check fails is `FAILED` with the reason of that failure. The reason codes are an open set.
 
 Never sent, by design: `signed_out`, `other_account` and `opt_out` (services off), since those pushes are dropped
 before the booking with no right or no credentials to report (`FcmDeliveryGuard`, `PushHandler`); the demo; an entry
@@ -252,13 +289,13 @@ See [iOS app](../ios.md#notifications) and
 - `IosAppNotifier` (`shared/core`, iosMain): identifier `<channel>-<id>`,
   thread = channel id, no sound when `silent`; `publicTitle` is unused. Sign-out
   removes shown and scheduled notifications.
-- `IosScheduleChangeNotifier`, `IosMarksNotifier` and `IosPaymentsNotifier` match Android. Checks run
-  only on background refresh or app open, so they may be hours late; a find in
+- `IosScheduleChangeNotifier`, `IosMarksNotifier` and `IosPaymentsNotifier` match Android. Regular checks run
+  on background refresh or app open, so they may be hours late; a find in
   00:00-06:00 is scheduled for 06:00 with a calendar trigger.
 - Taps: `NotificationTapRoutes.userInfoOf` stores Android's action and extras;
   `NotificationTaps` reads a push's `data` envelope first, else the action via
   `EntryRouteParser`.
-- Backend pushes arrive as `mutable-content` alerts; the notification service
+- Except for [requested checks](#requested-checks), Backend pushes arrive as `mutable-content` alerts; the notification service
   runs a Swift port of the [sport handler](#sport-handler) before showing. Another
   account, the demo and a missing opt-in drop the push. Dropped pushes are not
   hidden until the filtering entitlement exists; until then the types switched
@@ -279,6 +316,6 @@ only raises ([iOS app](../ios.md#notifications)).
 | full (`FULL`), booked already, ended or malformed (`SKIPPED`) | dropped: Backend's alert as sent until the filtering entitlement |
 | the extension's time ran out | the booking or refusal if MyITMO answered, else Backend's alert at its level |
 
-A Backend that sends the attempt `time-sensitive` keeps every attempt loud; one that sends it `passive` leaves the
-attempts that decided nothing as quiet cards, one per entry by `apns-collapse-id`, and only the outcome alerts.
+Backend still sends `time-sensitive` attempts. Changing the retry intervals does not switch them to `passive`.
+That switch requires checking on an iPhone that the extension can raise a passive push to an audible outcome.
 The outcome is `active`, not Time Sensitive: a banner with a sound that respects a Focus and Scheduled Summary.

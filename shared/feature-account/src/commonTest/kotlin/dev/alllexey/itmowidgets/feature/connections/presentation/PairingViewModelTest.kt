@@ -1,8 +1,12 @@
 package dev.alllexey.itmowidgets.feature.connections.presentation
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import dev.alllexey.itmowidgets.core.result.AppError
 import dev.alllexey.itmowidgets.core.result.AppResult
+import dev.alllexey.itmowidgets.core.session.CurrentUser
+import dev.alllexey.itmowidgets.core.session.SessionState
+import dev.alllexey.itmowidgets.core.testing.FakeSessionRepository
 import dev.alllexey.itmowidgets.core.testing.FixedAcademicTime
 import dev.alllexey.itmowidgets.core.text.UiText
 import dev.alllexey.itmowidgets.feature.connections.domain.ClientItmoSession
@@ -35,6 +39,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
@@ -43,6 +50,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.test.runTest
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class PairingViewModelTest {
 
     private val main = TestMainDispatcher()
@@ -56,6 +64,7 @@ class PairingViewModelTest {
     private val pairing = FakePairingRepository(PairingResult.Success(Samples.request()))
     private val signIn = FakeClientSignIn(ClientSignInResult.Success(session))
     private val devices = FakeDevicesRepository()
+    private val sessions = FakeSessionRepository(SessionState.SignedIn(CurrentUser(session.isu, null, null)))
     private val logins = FakeItmoLogins()
     private val sealed = mutableListOf<ByteArray>()
     private val sealer = PairingSealer(HpkeSender { _, _, plaintext -> sealed += plaintext; ByteArray(64) })
@@ -66,8 +75,36 @@ class PairingViewModelTest {
     @AfterTest
     fun tearDown() = main.reset()
 
-    private fun viewModel() =
-        PairingViewModel(SavedStateHandle(), pairing, signIn, sealer, devices, logins, FixedAcademicTime())
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()) =
+        PairingViewModel(handle, pairing, signIn, sealer, devices, logins, FixedAcademicTime(), sessions, backgroundScope)
+
+    @Test
+    fun pastedTextLivesOnlyInTheOpenFormEvenIfItIsNotSubmittedOrIsInvalid() = runTest(main.dispatcher) {
+        val saved = SavedStateHandle()
+        val current = viewModel(saved)
+        current.onTextChanged(PairingVectors.LINK)
+        assertEquals(PairingVectors.LINK, assertIs<PairingUiState.Input>(current.uiState.value).text)
+        assertTrue(saved.keys().isEmpty())
+        current.onTextChanged("invalid:${PairingVectors.LINK}")
+        current.submit()
+        assertNotNull(assertIs<PairingUiState.Input>(current.uiState.value).error)
+        assertTrue(saved.keys().isEmpty())
+        assertEquals(PairingUiState.Input(), viewModel(saved).uiState.value)
+    }
+
+    @Test
+    fun aPastedLinkFromAnOlderSavedStateIsDropped() = runTest(main.dispatcher) {
+        val restored = SavedStateHandle(mapOf("pairing_text" to PairingVectors.LINK, "other" to true))
+        assertEquals(PairingUiState.Input(), viewModel(restored).uiState.value)
+        assertEquals(setOf("other"), restored.keys())
+    }
+
+    @Test
+    fun neitherThePastedLinkNorTheLoginPageAppearInStateDescriptions() {
+        assertFalse(PairingVectors.LINK in PairingUiState.Input(PairingVectors.LINK).toString())
+        val signingIn = PairingUiState.SigningIn("https://example.org/?state=test-state", "test-agent", UiText.Dynamic("Title"))
+        assertFalse("test-state" in signingIn.toString())
+    }
 
     @Test
     fun textThatIsNoPairingLinkStaysWithAHint() = runTest(main.dispatcher) {
@@ -163,6 +200,7 @@ class PairingViewModelTest {
         assertNull(approval.scopes)
         assertNull(approval.session)
         assertEquals(0, signIn.begun)
+        assertEquals(listOf("refresh"), devices.calls)
     }
 
     @Test
@@ -200,6 +238,7 @@ class PairingViewModelTest {
         assertTrue(assertIs<PairingUiState.Result>(model.uiState.value).success)
         assertNull(pairing.approvals.single().scopes)
         assertEquals(listOf(listOf("sid-old")), logins.ended)
+        assertEquals(listOf("refresh"), devices.calls)
     }
 
     @Test
@@ -273,7 +312,7 @@ class PairingViewModelTest {
         identity = identity,
     )
 
-    private suspend fun kotlinx.coroutines.test.TestScope.openGrants(request: PairingRequest): PairingViewModel {
+    private suspend fun TestScope.openGrants(request: PairingRequest): PairingViewModel {
         pairing.opened = PairingResult.Success(request)
         val model = viewModel()
         model.onScanned(PairingVectors.LINK)
@@ -282,6 +321,133 @@ class PairingViewModelTest {
     }
 
     private fun PairingUiState.Confirm.switch(id: String): GrantSwitch = grants.flatMap { it.grants }.single { it.id == id }
+
+    private fun watchAgent() = Samples.request().copy(
+        protocol = 2,
+        clientId = "itmo-widgets-agent",
+        grants = listOf(
+            Samples.grant("widgets:sport"),
+            Samples.grant("widgets:watch:schedule"),
+            Samples.grant("widgets:watch:marks"),
+            Samples.grant("widgets:watch:qr"),
+            Samples.grant("widgets:watch:bars"),
+            Samples.grant(ItmoGrants.REFRESH, required = true),
+            Samples.grant(ItmoGrants.SSO),
+        ),
+    )
+
+    private suspend fun TestScope.approveAgentAndClose() {
+        val model = openGrants(watchAgent())
+        model.proceed(UNLOCKED)
+        testScheduler.runCurrent()
+        model.onSignInCallback(FakeClientSignIn.CALLBACK, null)
+        testScheduler.runCurrent()
+        assertTrue(assertIs<PairingUiState.Result>(model.uiState.value).success)
+        model.viewModelScope.cancel()
+    }
+
+    @Test
+    fun aNewAgentAppearsAfterClaimEvenWhenThePairingSheetHasClosed() = runTest(main.dispatcher) {
+        approveAgentAndClose()
+        testScheduler.advanceTimeBy(2_000)
+        assertTrue(devices.calls.isEmpty())
+        devices.next = Devices(listOf(Samples.agent()), emptyList())
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        assertEquals(Samples.agentId, devices.state.value?.liveConnections?.single()?.id)
+        testScheduler.advanceTimeBy(10_000)
+        assertEquals(listOf("refresh"), devices.calls)
+    }
+
+    @Test
+    fun aSlowClaimGetsOneRetryAndNeverPollsAgain() = runTest(main.dispatcher) {
+        devices.next = Devices(emptyList(), emptyList())
+        approveAgentAndClose()
+        testScheduler.advanceTimeBy(4_000)
+        assertEquals(listOf("refresh"), devices.calls)
+        devices.next = Devices(listOf(Samples.agent()), emptyList())
+        testScheduler.advanceTimeBy(10_000)
+        assertEquals(Samples.agentId, devices.state.value?.liveConnections?.singleOrNull()?.id)
+        assertEquals(listOf("refresh", "refresh"), devices.calls)
+    }
+
+    @Test
+    fun anAgentAlreadyListedByTheDevicesScreenNeedsNoExtraRequest() = runTest(main.dispatcher) {
+        approveAgentAndClose()
+        devices.state.value = Devices(listOf(Samples.agent()), emptyList())
+        testScheduler.advanceTimeBy(10_000)
+        assertTrue(devices.calls.isEmpty())
+    }
+
+    @Test
+    fun aNewSignInOfTheSameUserDoesNotInheritTheClaimRefresh() = runTest(main.dispatcher) {
+        approveAgentAndClose()
+        sessions.signOut()
+        sessions.mutableState.value = SessionState.SignedIn(CurrentUser(session.isu, null, null))
+        testScheduler.advanceTimeBy(10_000)
+        assertTrue(devices.calls.isEmpty())
+    }
+
+    @Test
+    fun anAgentStartsWithGradesScheduleAndPassButNoBarsOrExtraSheetSwitch() = runTest(main.dispatcher) {
+        val model = openGrants(watchAgent())
+        val card = assertIs<PairingUiState.Confirm>(model.uiState.value)
+        val defaults = listOf("widgets:sport", "widgets:watch:schedule", "widgets:watch:marks", "widgets:watch:qr")
+        val offered = card.grants.flatMap { it.grants }
+        assertEquals(defaults + listOf(ItmoGrants.REFRESH, ItmoGrants.SSO), offered.map { it.id })
+        assertEquals(defaults + ItmoGrants.REFRESH, offered.filter { it.checked }.map { it.id })
+        model.onGrantChanged("widgets:watch:bars", true)
+        model.onGrantChanged("widgets:watch:marks", false)
+        model.proceed(UNLOCKED)
+        advanceUntilIdle()
+        assertFalse(assertIs<PairingUiState.SigningIn>(model.uiState.value).readIdentity)
+        model.onSignInCallback(FakeClientSignIn.CALLBACK, null)
+        advanceUntilIdle()
+        assertEquals(defaults - "widgets:watch:marks" + ItmoGrants.REFRESH, pairing.approvals.single().granted)
+    }
+
+    @Test
+    fun barsIsASeparateChoiceOnlyAfterSsoConfirmationAndIsClearedWhenSsoIsRemoved() = runTest(main.dispatcher) {
+        val model = openGrants(watchAgent())
+        val bars = "widgets:watch:bars"
+        fun card() = assertIs<PairingUiState.Confirm>(model.uiState.value)
+        model.onGrantChanged(ItmoGrants.SSO, true)
+        assertNotNull(card().ask)
+        model.dismissGrant()
+        assertTrue(card().grants.flatMap { it.grants }.none { it.id == bars })
+        model.onGrantChanged(ItmoGrants.SSO, true)
+        model.confirmGrant()
+        assertFalse(card().switch(bars).checked)
+        model.onGrantChanged(bars, true)
+        assertTrue(card().switch(bars).checked)
+        model.onGrantChanged(ItmoGrants.SSO, false)
+        assertTrue(card().grants.flatMap { it.grants }.none { it.id == bars })
+        model.onGrantChanged(ItmoGrants.SSO, true)
+        model.confirmGrant()
+        assertFalse(card().switch(bars).checked)
+        model.onGrantChanged(ItmoGrants.SSO, false)
+        model.proceed(UNLOCKED)
+        advanceUntilIdle()
+        model.onSignInCallback(FakeClientSignIn.CALLBACK, null)
+        advanceUntilIdle()
+        val grants = assertNotNull(pairing.approvals.single().granted)
+        assertFalse(bars in grants || ItmoGrants.SSO in grants)
+    }
+
+    @Test
+    fun aConfirmedAgentMayRequestBarsWithItsOwnSeparateSignIn() = runTest(main.dispatcher) {
+        signIn.result = ClientSignInResult.Success(sessionWithIdentity)
+        val model = openGrants(watchAgent())
+        model.onGrantChanged(ItmoGrants.SSO, true)
+        model.confirmGrant()
+        model.onGrantChanged("widgets:watch:bars", true)
+        model.proceed(UNLOCKED)
+        advanceUntilIdle()
+        assertTrue(assertIs<PairingUiState.SigningIn>(model.uiState.value).readIdentity)
+        model.onSignInCallback(FakeClientSignIn.CALLBACK, "test-identity-cookie")
+        advanceUntilIdle()
+        assertEquals(watchAgent().grants.map { it.id }, pairing.approvals.single().granted)
+    }
 
     @Test
     fun aProtocol2CardGroupsTheGrantsAndKeepsSsoOffWithItsWarning() = runTest(main.dispatcher) {

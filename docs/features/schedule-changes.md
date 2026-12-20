@@ -2,8 +2,9 @@
 
 Product behaviour: [Как это работает: расписание](../how-it-works/schedule.md).
 
-The app detects changes of the own personal schedule on the device only and never talks to Backend about them
-(decision [0013](../adr/0013-schedule-changes-on-device.md)). The code is part of the schedule feature
+The phone compares the personal schedule locally. An authorised agent can request
+an [early check](notifications.md#requested-checks) without telling Backend what changed
+([0013](../adr/0013-schedule-changes-on-device.md), [0049](../adr/0049-agent-hints.md)). The code is part of the schedule feature
 ([modules](schedule.md#modules)); its switch is on «Уведомления» ([settings](../settings.md#notifications)).
 
 ## Background check
@@ -16,6 +17,9 @@ The app detects changes of the own personal schedule on the device only and neve
 - `ScheduleChangesCheck.run()` is `SKIPPED` without a request when there is no refresh token or the switch is off.
   Otherwise it runs `ScheduleChangesRepository.check()` and then always delivers the notification, even after a failed
   check, so night findings go out on the first run after the quiet hours.
+- The periodic and one-off runs share a single `ScheduleChangesCheck`. A waiting run checks the current
+  session and switch after the previous run has acknowledged its digest, including a scheduled iOS
+  morning notification. Two triggers cannot announce the same pending change twice.
 - Outcome via `outcomeOf(errors)` (`core/work`, shared with the mark check): `Unauthorized` and success end the run;
   other errors retry, which `workResultOf` grants twice (`runAttemptCount < 2`).
 - A network failure before any answer (`IOException` in the cause chain, `isCausedByNetworkFailure` in

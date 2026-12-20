@@ -3,10 +3,11 @@
 Part of the [recordbook](recordbook.md).
 Product behaviour: [Как это работает: оценки](../how-it-works/grades.md).
 
-The own total of a subject from a teacher's public Google Sheet. The connection, the downloaded sheet
-and other people's names stay on the device: no connection to ITMO.Widgets needed
-(decision [0014](../adr/0014-sheet-scores-on-device.md)). Only `Посчитать с ИИ` for a sheet a link shares
-with a flow or everybody asks Backend for a rule, never with sheet data
+The own total of a subject from a teacher's public Google Sheet. The downloaded sheet,
+names and scores stay on the device. Local use does not require ITMO.Widgets
+([0014](../adr/0014-sheet-scores-on-device.md)). With an agent, the verified settings
+[sync automatically](#sync-boundary). Only `Посчитать с ИИ` for a sheet a link shares
+with a flow or everybody asks Backend for an analysis, never with sheet data
 (decision [0038](../adr/0038-ai-sheet-formula.md)). `feature/resources` only offers the action.
 
 ## Connecting
@@ -165,10 +166,14 @@ one screen that saves and two pages (`TotalPage`):
 ## AI rule
 
 - The AI shows only with a link id and `SheetRulesRepository.available()` (the services opt-in, or the demo session).
-- Opening the total reads the rule Backend already has: `GET /api/links/{id}/sheet-rule` once, which never starts an
+- For the owner's own link, the sheet checks the cached review status by link id first. While the link is under
+  review it explains when to try again; a rejected or hidden link explains the publication requirement. Neither
+  reads nor asks for a rule: Backend might still return a rule for a previously approved URL. A private link has
+  no offer. The saved total, the link id and manual column selection are independent of moderation.
+- Otherwise opening the total reads the rule Backend already has: `GET /api/links/{id}/sheet-rule` once, which never starts an
   analysis. A usable rule (`READY`, or a stale one sent with `PENDING`/`RUNNING` while Backend checks it) is on the AI
-  card at once, and the chosen total only while nothing else is; anything else (none yet, a failure, no connection)
-  leaves the card as it is, without a message. Backend keeps one rule per sheet, so every student of the flow and
+  card at once, and the chosen total only while nothing else is. A missing rule or a transient error leaves the
+  offer in place. Backend keeps one rule per sheet, so every student of the flow and
   every later opening reuse it.
 - Only an explicit tap asks for an analysis: `Посчитать с ИИ` on the card without a rule, or `Пересчитать` on the
   card with one. It posts `POST /api/links/{id}/sheet-rule` (Backend queues an analysis only for a sheet without a verdict or
@@ -188,7 +193,10 @@ one screen that saves and two pages (`TotalPage`):
   again keeps the choice (the AI's total stays chosen, a total chosen by hand stays as it is). `Сохранить` saves it
   (choice `AI`); another total chosen over it drops nothing and saves nothing of it. The connected AI rule read again
   is that total, not another one: the card stands for the connected total, and `Готово` closes.
-- INSUFFICIENT, FAILED, 404 or 409 (not shared, not a sheet, the feature off), 429, no connection, a rule naming what
+- A 404 explains that analysis needs a published link, without guessing its review status. A 409 on `GET` means
+  Backend did not recognise the published URL as a sheet. Both replace the action with advice on manual selection.
+  A 409 on `POST` can also mean analysis is disabled, so the message offers a later retry instead.
+- INSUFFICIENT, FAILED, 429, no connection, a rule naming what
   the device does not see, or still pending after 3 minutes: a short Russian line on the AI card, whose button asks
   again.
 
@@ -229,9 +237,101 @@ ITMO and BARS.
   `tabGid` and written back as format 2. 2.2 deletes a format 2 file, so a downgrade loses the connections
   ([0038](../adr/0038-ai-sheet-formula.md)). A corrupt file, another format, an invalid field or another
   account's file is deleted.
+- `connectedAt` dates the connection. `editedAt` dates the last choice the user saved, including a
+  change of total; it defaults to `connectedAt` in format 1 and older format 2 files. `updatedAt`
+  dates the last successful reading. Reading a grade, updating a status or resetting tracking
+  never counts as editing the choice.
 - `SheetScoresRepositoryImpl` is one Koin single and a `SessionDataCleaner`: sign-out deletes the
-  file; a reading is written only when the session generation and the whole connection it was taken
-  for are unchanged.
+  file. A late reading can update only the same in-memory score in the same account and session,
+  outside demo mode. Reconnecting even with identical values in the same millisecond, changing
+  the choice, publishing another reading or resetting tracking replaces that score. A discarded
+  result contributes neither a mark change nor a retry error.
+- Legacy files without a known owner cannot seed a sync. A background
+  reading does not assign that file to the signed-in user. Start fresh
+  after removing those connections or explicitly reconnecting the last one.
+
+## Sync boundary
+
+[Decision 0050](../adr/0050-sheet-connections.md): `BackendSheetSyncExchange` uses Core's
+`SheetConnectionsApi` to send the selection and calculation, not the local file.
+`SheetProjection.Verified.from` requires the current account and a fresh
+workbook. An upload cannot use a stored key alone. The header fingerprint
+is the lowercase SHA-256 hex of the UTF-8 bytes of `sheet-column-v1`, the
+sheet id, the tab id in decimal and `SheetText.normalize(headerPath)`,
+separated by single zero bytes. An ambiguous header or row cannot restore
+by falling back to an old index.
+
+The first pairing of the official agent starts a sync generation. The
+account keeps its snapshot even when the agent is offline. Reading cells
+requires the agent's `watch:marks` grant, not a separate sheet permission.
+Without a paired agent, choices stay local. The last revocation clears the
+server snapshot. The phone drops only its sync metadata. A new generation
+does not reuse receipts, pending edits or attempts from the previous one.
+
+The agent can request an [early sheet check](notifications.md#requested-checks).
+The phone recomputes the total using its own current choice. The hint does not
+carry the total, select a subject or change the settings.
+
+- `SheetScoresRepositoryImpl.beginSync()` captures the owner and session.
+  `applySync` accepts a complete snapshot, local subject scopes and fresh
+  workbooks. A newer request, a local change or a session reset invalidates
+  an outstanding reply. An absent, incomplete, older or unsupported snapshot
+  makes no changes.
+- Register `sheetAutoSync()` alongside the exchange. Only the app process
+  calls `startSheetAutoSync()` after installing its crash handler. This
+  starts one `SheetConnectionSync` collector after the first foreground.
+  A cold silent push or worker launch alone does not start synchronization.
+  A signed-in, non-demo session with custom services enabled reads the snapshot once.
+  An explicit off answer skips further work until the list of agents changes
+  or a new session starts. Failures are not cached as off. With an agent, foreground
+  and network recovery refresh the snapshot. Local edits use the last full reply
+  directly with its original If-Match, without another GET.
+- Process wake-ups without cancelling an in-flight write. A session change
+  or opt-out cancels the pass. Check the same signed-in owner against the
+  current tokens and local file around each exchange. No timer, approval
+  screen or separate setting.
+- A restore resolves the discipline id and study half against local subject
+  names, using the recordbook cache first and requesting only the corresponding
+  semesters if needed. Read only the identity and formula tabs, including the
+  optional official total. The next sync starts with no previously read grids.
+- Before the first answer from Backend, a local save can record its key
+  without a generation. These markers cannot carry a deletion, receipt
+  or prior condition. An answer with no paired agent clears them.
+  Verify only the next writable choice and consult the local subject
+  names only for a restore. Workbook failures defer that choice, not
+  other subjects. Never keep a workbook in the sync index.
+- `FIRST_AGENT` stages existing choices by key only at revision zero.
+  A missing workbook defers that key until a regular pass can verify it.
+  Continue the batch across its own successful writes, not across another
+  phone's edits. A nonzero revision blocks a new import even if every
+  server entry is gone. A restore-only pass records the initial candidates
+  at revision zero but sends nothing. A later writable pass can verify them.
+- The optional `sync` section in the same format 2 file records the generation,
+  latest revision and per-scope progress, without a second copy of any
+  choice. Editing the total of the same confirmed row preserves its receipt
+  for an offline disconnect. A private replacement drops the receipt.
+  Disconnecting during the first upload leaves a local fingerprint of its settings.
+  Only the identical choice at the very next revision confirms that removal
+  can proceed. A different choice or generation cannot be deleted by that action.
+  A routine reading, status change or tracking reset never stages a save.
+- GET and successful writes return the entire snapshot. Before releasing
+  a single PUT or DELETE with `If-Match: "<generation>:<revision>"`, commit
+  the choice, marker and original revision together through `AtomicTextFile`.
+  A failed commit releases no write. A fresh offline edit uses the current
+  snapshot; a lost response permits a retry only with the original condition.
+  If a workbook is missing, other choices can still sync. When the single
+  next revision contains one expected edit, a different edit with the same
+  condition could not have committed and can safely be staged again.
+- After HTTP 200 replan from its snapshot. On revision conflict (409) GET
+  a fresh snapshot. If only one revision elapsed and the two snapshots
+  prove another subject changed, replan the rejected explicit edit once
+  against the new snapshot. Never do this for startup imports, a lost
+  answer, a changed generation or a change to the same subject. Otherwise
+  accept the server's choice for the attempted key and leave other unsent
+  edits pending. Restoration
+  must verify the workbook and starts a fresh baseline without notification.
+  Only a previously confirmed, unedited choice can be deleted by absence
+  from an authoritative snapshot.
 
 ## iOS
 

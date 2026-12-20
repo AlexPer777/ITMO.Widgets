@@ -52,8 +52,9 @@ never kept, in the app or on Backend.
 - Backend reads it from the id token the app already uploads ([identity publication](#identity-publication)) and
   sends `UserData.birthday` (`MM-DD`) only to the owner and to friends of an owner who shares it; the mapper turns
   it into `UserSummary.birthday`. The own one also comes from the local id token (`CurrentUser.birthday`).
-- `Кто видит` -> `День рождения` is `Друзья` or `Никто` (`PrivacyTopic.BIRTHDAY.options`), never `Все`. Until the
-  owner chooses, the row says `Не выбрано`, no choice is marked and nobody sees the birthday; choosing `Никто` then
+- `Кто видит` -> `День рождения` is `Друзья` or `Никто` (`PrivacyTopic.BIRTHDAY.options`), never `Все`. New accounts
+  start with `Друзья` on Backend, even when created by an old client ([ADR 0048](../adr/0048-birthday-default.md)).
+  An existing unchosen audience stays hidden with `Не выбрано` and no choice marked; choosing `Никто` then
   is saved as an answer. A `null` audience is left out of the `PUT` body, so saving another audience never chooses
   this one.
 - The question: `BirthdayAudienceBellSource` (`feature-settings`) shows `Показывать друзьям день рождения?` with the
@@ -97,8 +98,10 @@ never kept, in the app or on Backend.
   Android uses `PersonListRow`, iOS the standard `ItmoAvatar`/`AsyncImage`, with no directory calls from a View.
 - `core/social/PersonContactsRepository` is the cross-feature port to the kinds of a person's contacts; the
   Profile tab marks the user's own contacts with it ([Me](me.md)). Its implementation, `PersonContactsRepositoryImpl`
-  (`data/`, bound in `socialModule` for both platforms), asks the same `PersonRepository` as the card: the cached
-  person first, the on-device read otherwise, the demo fixture in the demo session, never Backend. It hands out
+  (`data/`, bound in `socialModule` for both platforms), asks the same `PersonRepository` as the card. The cache
+  supplies the initial marks; an explicit read always asks the directory (demo: the fixture), never Backend.
+  When two reads of one person overlap, a slow earlier lookup cannot replace the newer successful answer in
+  the cache or return stale contacts to its caller. Sign-out also discards still pending answers. It hands out
   kinds only, in the directory's order and each once (`EMAIL`, `PHONE`, `TELEGRAM`, `VK`; a site and every other
   kind are `OTHER`); the values stay with the card. A person the directory does not list, a failed read and a
   non-positive ISU answer `null`, a person without contacts an empty list.
@@ -168,7 +171,11 @@ with `UserProfileViewModel`, rendered by `UserProfileScreen` (the person card). 
 opens for any positive ISU and combines four independently loaded parts: `PersonRepository` (My ITMO identity,
 positions, rooms, education), `SocialRepository.profile(isu)` (the ITMO.Widgets block), `TeacherReviewsRepository`
 and, for someone My ITMO lists a position for, `TeacherLessonsGateway.taughtBy(isu)` (the viewer's own lessons with
-them; the first positive answer is enough). A card exists when either identity source succeeds. `userProfileUiState`
+them; the first positive answer is enough). Pull down on the card to refresh it on Android or iOS. Contacts reflect the My ITMO directory, which
+can lag behind an edit in ISU. Returning to the Profile tab reuses the latest contact kinds from the own card.
+If the initial lookup is still pending when the card appears, pulling starts a fresh request instead of
+waiting for a deferred reply. Repeated pulls during that refresh share one request.
+A card exists when either identity source succeeds. `userProfileUiState`
 builds it:
 
 - Name and photo come from My ITMO when the person exists, else from Backend;

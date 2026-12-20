@@ -164,7 +164,8 @@ ITMO.Widgets (`ConnectionViewModel`):
   ([connected clients](features/connections.md)). Turning the switch on sends
   `PUT /api/users/me/consent` first, which enrolls the account on Backend.
 - `Что хранит сервер` opens a sheet (`ServicesStoredData`) that mirrors the
-  Backend tables, with a link to the server code.
+  Backend tables, with a link to the server code. Sheet settings appear here
+  with their condition: only while an agent is connected, never the scores.
 - `Удалить аккаунт ITMO.Widgets` is shown with the switch off too, since an
   account may remain from an earlier connection, and opens the account
   deletion (below). The site's `/delete-account` stays the public request page
@@ -232,8 +233,9 @@ Answers that end without a deletion, each a card above `Продолжить`:
 
 `Кто видит` sets three audiences, each `Все`, `Друзья` or `Никто`:
 `Расписание` and `Спорт` (default `Друзья`) and `Список друзей` (default
-`Все`), and a fourth, `День рождения`: `Друзья` or `Никто`, `Не выбрано` until
-the owner chooses, which hides it ([ADR 0041](adr/0041-birthdays.md)). Name,
+`Все`), and a fourth, `День рождения`: `Друзья` or `Никто`. New server accounts
+start with `Друзья`. An existing `Не выбрано` stays hidden until the owner
+chooses ([ADR 0048](adr/0048-birthday-default.md)). Name,
 group and ISU are always visible and have no control. Backend
 enforces the audiences; upgrading never broadens an existing audience, and
 there is no review-visibility setting. Full rules:

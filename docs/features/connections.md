@@ -11,6 +11,12 @@ generic computer icon. Agents and MCP
 servers can get their own ITMO.ID session, signed in on the phone; the web gets none. The phone never hands out its
 own session or its own ITMO.ID cookie; what a client gets of its own session is the user's choice of grants.
 
+The app still uses the QR or pairing link for renewal. [ADR 0051](../adr/0051-agent-session-renewal.md)
+describes the deferred sign-in pilot. Its optional `AgentPairingPins` decorator is not installed:
+it can retain a public key only after a verified approval and a matching registration, and cannot
+obtain a key from Backend. An HTTP 409 with `update_required` means this pairing needs an app
+update, not that the account reached the device limit.
+
 ## Entry points
 
 - Профиль: the row «Устройства» before «Настройки» with the number of installs and live clients and a warning pill
@@ -32,6 +38,12 @@ Two sources, joined by `sid`:
   connections. Revoked connections whose ITMO session is still open come with `revokedAt` and are hidden.
 - ITMO.ID `GET /api/profile/sessions` through MyItmoApi's `ItmoIdSessions` (`ItmoLoginsRepository`) with a `profile`
   token that the phone's own SSO cookie (`ItmoIdCookies`) gets silently. No usable cookie: the section is a note.
+
+Each list has its own `DeviceSnapshot`. A successful edit takes precedence over
+reads already in flight. Between successful reads, the one started later wins.
+The bell, pairing and Devices get the same answer as observers, so an older
+list cannot undo a new pairing or restore a revoked client. The lock protects
+only publication, never the network. A session change clears both lists.
 
 | Section | Rows |
 |---|---|
@@ -81,8 +93,8 @@ Two sources, joined by `sid`:
 
 ## Pairing (`PairingViewModel`)
 
-The app opens every code with `?protocol=2`, so Backend answers both protocols ([ADR 0040](../adr/0040-client-platform.md)):
-a protocol-1 challenge (a client that sent `scopes`: today's agent, itmo-mcp without `--itmo-cookie`, the web) gets the
+The app opens every code with `?protocol=2&watch=1`, so Backend answers both protocols ([ADR 0040](../adr/0040-client-platform.md)):
+a protocol-1 challenge (a client that sent `scopes`: older agents, itmo-mcp without `--itmo-cookie`, the web) gets the
 card with scope switches and the v1 bundle byte for byte; a protocol-2 one (a client that sent `grants`) gets the
 grant card and the v2 bundle. The preview's `protocol` decides; a newer protocol, or a protocol-2 request that
 requires an ITMO grant this version cannot mint, is «Обновите приложение, чтобы подключить это устройство». A 403
@@ -114,6 +126,7 @@ per-user access; a Backend before the agents opened also answered 403 to a user 
    navigation goes through `isSignInCallback`; the callback is caught before it loads and goes to `onSignInCallback`,
    where `ClientSignInImpl` exchanges the code. Tokens of another ISU end at once (`logout`) and say «Это другой
    аккаунт ИТМО». The session's end comes from ITMO.ID, else the sign-in plus 90 days.
+   Without a session id the app asks ITMO.ID to end the new login and stops before approval.
 
    With `itmo:sso` on, the host reads `KEYCLOAK_IDENTITY` from the isolated store when it catches the callback,
    before the store goes (`SigningIn.readIdentity`): Android the profile's `getCookieManager().getCookie(
@@ -163,9 +176,24 @@ per-user access; a Backend before the agents opened also answered 403 to a user 
 - A grant with the registry's `purpose` says «Зачем: …» under it.
 - ITMO grant texts and the warning are app strings, so Backend cannot soften them; Widgets texts and the purpose
   change without a release.
+- For a new agent the optional schedule, grade and pass checks start selected
+  when offered with the agent's My ITMO sign-in. Grades include the selected
+  inputs of connected sheets. There is no separate sheet switch. Show the
+  BARS check only after the user confirms full ITMO.ID access; it starts off.
+  Removing that access also clears BARS. A renewal does not request new
+  Widgets grants. Open, approve, list and edit send `watch=1` to acknowledge
+  that the phone can show the choices. Only the grants the user kept are
+  sent on approval. The capability itself adds no access.
+- The agent claims a new pairing on its next two-second poll. The phone waits three
+  seconds before refreshing Devices and retries once six seconds later only if the
+  connection is still missing. Closing the pairing screen does not cancel this work.
+  Switching accounts does.
 
 The link, the PKCE secrets, the client's tokens and its `KEYCLOAK_IDENTITY` live only in memory, with redacted
-`toString`s, and are never logged; the saved state keeps the pasted text.
+`toString`s. The link field, including text not submitted yet, is not saved.
+Android restores the sheet without the scan or app-link return action. It ignores
+older saved links and clears the old text field. A new scan or paste is needed
+after process death, not after a recomposition.
 
 ### Why no code
 

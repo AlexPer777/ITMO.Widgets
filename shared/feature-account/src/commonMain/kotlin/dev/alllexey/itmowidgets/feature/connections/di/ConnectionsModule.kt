@@ -2,7 +2,9 @@ package dev.alllexey.itmowidgets.feature.connections.di
 
 import dev.alllexey.itmoapi.itmoid.ItmoIdSessions
 import dev.alllexey.itmowidgets.core.bell.BellSource
+import dev.alllexey.itmowidgets.core.connections.AgentChanges
 import dev.alllexey.itmowidgets.core.connections.DevicesOverview
+import dev.alllexey.itmowidgets.core.session.SessionDataCleaner
 import dev.alllexey.itmowidgets.feature.connections.data.AccountDeletionImpl
 import dev.alllexey.itmowidgets.feature.connections.data.ClientSignInImpl
 import dev.alllexey.itmowidgets.feature.connections.data.DevicesOverviewImpl
@@ -13,6 +15,7 @@ import dev.alllexey.itmowidgets.feature.connections.data.PairingRepositoryImpl
 import dev.alllexey.itmowidgets.feature.connections.data.bell.ConnectionsBellSource
 import dev.alllexey.itmowidgets.feature.connections.domain.AccountDeletion
 import dev.alllexey.itmowidgets.feature.connections.domain.ClientSignIn
+import dev.alllexey.itmowidgets.feature.connections.domain.ClientType
 import dev.alllexey.itmowidgets.feature.connections.domain.DevicesRepository
 import dev.alllexey.itmowidgets.feature.connections.domain.ItmoLoginsRepository
 import dev.alllexey.itmowidgets.feature.connections.domain.PairingRepository
@@ -21,6 +24,9 @@ import dev.alllexey.itmowidgets.feature.connections.presentation.AccountDeletion
 import dev.alllexey.itmowidgets.feature.connections.presentation.ConnectedClientViewModel
 import dev.alllexey.itmowidgets.feature.connections.presentation.DevicesViewModel
 import dev.alllexey.itmowidgets.feature.connections.presentation.PairingViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModelOf
@@ -43,8 +49,18 @@ val connectionsDataModule = module {
     single { ItmoIdSessions(get(), get()) }
     singleOf(::ItmoOidcClients)
     singleOf(::DevicesRepositoryImpl) { bind<DevicesRepository>() }
+    single<SessionDataCleaner>(named("devices")) { get<DevicesRepositoryImpl>() }
+    single<AgentChanges> {
+        val devices = get<DevicesRepository>().devices
+        AgentChanges {
+            devices.map { current ->
+                current?.liveConnections.orEmpty().filter { it.client == ClientType.AGENT }.map { it.id }.toSet()
+            }.distinctUntilChanged().drop(1).map { }
+        }
+    }
     singleOf(::PairingRepositoryImpl) { bind<PairingRepository>() }
     singleOf(::ItmoLoginsRepositoryImpl) { bind<ItmoLoginsRepository>() }
+    single<SessionDataCleaner>(named("itmo-logins")) { get<ItmoLoginsRepositoryImpl>() }
     singleOf(::ClientSignInImpl) { bind<ClientSignIn>() }
     singleOf(::AccountDeletionImpl) { bind<AccountDeletion>() }
     singleOf(::PairingSealer)
@@ -52,10 +68,7 @@ val connectionsDataModule = module {
     single<BellSource>(connectionsQualifier) { ConnectionsBellSource(get(), get(), get(), get()) }
 }
 
-/**
- * «Устройства», a client, the pairing sheet and the account deletion; the pairing link field survives in the
- * `SavedStateHandle`.
- */
+/** Devices, a client, the pairing sheet and the account deletion. Pairing input lives only in the ViewModel. */
 val connectionsModule = module {
     viewModelOf(::DevicesViewModel)
     viewModelOf(::ConnectedClientViewModel)

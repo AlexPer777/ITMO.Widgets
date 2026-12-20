@@ -33,7 +33,9 @@ last step. The screen sits on a `Surface`, so text without a colour of its own i
    (`CalendarSync.enable`, [calendar](calendar.md)).
 2. `Друзья и очередь` (`CONNECTION`), the consent in short (owner, 2026-11-27), sized to fit a 360 x 640 dp phone
    and an iPhone SE without scrolling: one line on what the server gives; a group with `Сервер будет хранить` over
-   the short names of `ServicesStoredData` in one line and `Подробнее`, which opens the full consent sheet
+   the short names of `ServicesStoredData`, including the day and month of birth. A note names what friends see
+   by default on new accounts (schedule, sport bookings and the day and month of birth) and where to hide it.
+   With large text or a compact height the actions can scroll with the note. `Подробнее` opens the full consent sheet
    (`ServicesConsentSheet`, the one of «Сервер ITMO.Widgets», [settings](../settings.md)) to read; then, in the
    footer, the line that `Подключить` agrees to keeping this data, `Подключить` and `Не сейчас`. `Подключить` is the
    consent: one tap turns the opt-in on (`OnboardingViewModel.connect`, which records the consent on Backend as any
@@ -43,9 +45,9 @@ last step. The screen sits on a `Surface`, so text without a colour of its own i
 - The entry (`AccountEntries.kt`, `OnboardingContent` in `:app`) does what only Android can: the notification and
   calendar permissions and the details sheet kept in its saved state. Its events are one queue with one collector.
 - **The stored-data list must match the Backend schema.** `ServicesStoredData` (`core/services`) mirrors the tables
-  `users`, `user_groups`, `lessons`, `user_sport_lessons`, `sport_*_sign_entries`, the private links and `devices`; a
-  new table with user data adds a line with its `services_stored_*` string and the short `services_stored_*_short`
-  one. The connection page, the consent sheet and this step read the same list.
+  `users`, `user_groups`, `lessons`, `user_sport_lessons`, `sport_*_sign_entries`, private links, `sheet_sync` and
+  `devices`. Each has a `services_stored_*` string. The first-run summary lists only data that can be stored
+  on a fresh account (`services_stored_*_short`). The full list also describes sheet settings with an agent.
 
 ## Replay
 

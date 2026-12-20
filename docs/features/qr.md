@@ -8,6 +8,9 @@ pass comes from MyItmoApi; there is no second API client. Domain, data and prese
 `commonMain`, the Compose sheet in `androidMain`; `:app` keeps the widget, bitmap rendering and cache, the worker and
 the tile.
 
+An authorised agent's [pass hint](notifications.md#requested-checks) triggers a silent refresh
+even for a cached code. The hint contains no pass. A failure keeps the last code.
+
 ## Pass sheet
 
 - Key `AppRoutes.QrPass`, a content-height sheet over Сегодня. The `Пропуск` button of Сегодня, the tile, the shortcut
@@ -32,7 +35,9 @@ All in `commonMain`, one Koin `single` per binding (`feature/qr/di/QrModule.kt`)
 
 - `QrCodeRepositoryImpl` answers from the cache while valid and hits the network only when empty, expired or forced;
   failures become `AppError` and the old valid code stays. One instance serves the screen, widget, worker and
-  sign-out; a second one would read its own copy of the cache.
+  sign-out; a second one would read its own copy of the cache. A late reply cannot replace a pass
+  from a newer successful request or re-create a pass after sign-out. A newer network failure
+  does not prevent an older successful request from filling the same session's cache.
 - `QrCodeRemoteDataSourceImpl` checks `DemoMode` first and answers `DemoQr.HEX` (no turnstile accepts it). Otherwise
   `MyItmoClient.qr.getQrCode()`; an answer without a code gets one forced token refresh and one retry; a server error
   fails at once.

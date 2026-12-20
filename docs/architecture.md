@@ -145,7 +145,13 @@ to detents. `AppTab` is the tab model of both platforms: the five tabs in bar or
 Спорт, Профиль; `HOME` is Сегодня and the start tab, `ME` Профиль) with each tab's label key and icons.
 `EntryRouteParser` turns widget, shortcut, notification and App Link intents
 into routes; `RouteQueue` holds one until the session and the first-run flow
-allow it.
+allow it. A [pairing](features/connections.md) route keeps its link and return
+action in memory only. Restoring a saved queue or stack opens an empty sheet.
+
+Keyboard focus stays in the platform view. For example, the
+[link editor](features/resources.md#sheets) clears input focus on an audience
+action using Compose's focus manager or SwiftUI's `FocusState`. The shared
+model can deliver new suggestions without interrupting typing.
 
 - **Android.** One activity, `MainActivity`, hosts the Navigation 3 shell in
   `app/src/main/java/dev/alllexey/itmowidgets/app/shell/`: `AppShell` (one
@@ -224,6 +230,8 @@ never enforces privacy on its behalf.
 
 `SharedPreferences` is not used. Every store of user-scoped data implements
 `SessionDataCleaner`; sign-out and an account change run every cleaner.
+This includes the two in-memory [Devices](features/connections.md) lists.
+Responses to reads started in an earlier session cannot repopulate them.
 Stored names (files, DataStore keys, worker names, intent actions, channel
 ids, component class names) outlive app updates: `StableIdentifiersTest`
 (Android) and `iosApp/Tests/UnitTests/StableIdentifiersTests.swift` (iOS) pin
@@ -252,13 +260,15 @@ Widget data is shared, rendering is native.
 
 ## Push
 
-Backend sends push messages for friendships and sport bookings.
+Backend sends alerts and [silent check requests](features/notifications.md#requested-checks).
 
-- **Android.** `MyFirebaseMessagingService` hands each message to
+- **Android.** `MyFirebaseMessagingService` queues requested checks separately from
+  bookings in `RequestedChecksWorker`. Other messages go to
   `FcmPayloadDispatcher`, which picks a `FcmPayloadHandler` by type
   (`FriendshipPushHandler`, `SportSignPushHandler`). `DefaultFcmTokenSync`
   registers the token with Backend behind `BackendGate`.
-- **iOS.** `iosApp/Extensions/NotificationService/` decodes and shows pushes
+- **iOS.** The app delegate sends silent checks to the shared background runner.
+  `iosApp/Extensions/NotificationService/` decodes and shows alerts
   without Kotlin; the app registers the APNs token (`IosPushDevice`) and
   handles taps in `iosApp/Sources/Push/`.
 
@@ -308,6 +318,29 @@ channel (iOS: `dev`, `sideload`, `testflight` or `appstore` from
 session change ([contract](../shared/backend-client/CONTRACT.md#request-headers)).
 Release lines and version codes: [releases](product/releases.md).
 
+### Backend entry selection (not enabled)
+
+`BackendSlotsApi(engine)` in `:shared:backend-client` is an optional,
+standalone probe for a future multi-host deployment. Neither app constructs
+it. `BackendClient` still uses its fixed base URL. Development, single-host
+installs and the public web URL do not use slots.
+
+`currentOrigin` starts at `https://widgets.alllexey.dev`. Only an explicit
+`refresh()` probes that host and its five fixed HTTPS entries `n1` through
+`n5` in parallel. Each anonymous `GET /api/health` has two seconds to return
+200 and a small JSON body with `status: "active"` and a nonblank `node`.
+The node describes the leader, never a URL. Timeouts, DNS errors, redirects
+and standby responses are not candidates. Two consecutive failures move
+the client to the fastest healthy entry. If all fail, keep the current
+choice until one works. Otherwise a challenger must be at least 50 ms
+and 25 percent faster for three consecutive rounds.
+
+There is no timer, persistence or replay of a user's request. Before
+enabling this, a holder must check demo mode and `BackendGate`, supply a
+separate engine without cookies, credentials or native redirects, and use
+the selected origin only for subsequent requests. Close the selector and
+its caller-owned engine when done.
+
 ## Enforced rules
 
 The Konsist suite (`konsist/src/test/`) fails the build when a rule breaks.
@@ -325,3 +358,17 @@ Backend, MyItmoApi and the web version live in their own repositories
 of MyITMO and BARS, so extend it instead of adding a second one. ISU pages are read on the device by `IsuWebClient`
 and the VT account page of se.ifmo.ru by `SeWebClient` (`core/network`,
 [ADR 0037](adr/0037-on-device-isu-client.md)) with the phone's ITMO.ID cookies.
+
+The Backend APIs for private sheet settings, shared link audience suggestions and
+agent sign-in delivery are separate. A sheet setting contains a calculation, not
+the student's row. An agent check message names a source, never the result. See
+[sheet sync](adr/0050-sheet-connections.md) and [agent sign-in](adr/0051-agent-session-renewal.md).
+
+The [link editor](features/resources.md#audience-preview) gets a `LinkMatcher`
+from `resourcesModule`. Only the exact dev origin of `BackendClient` supplies
+the preview API. The repository applies the usual demo and Backend gates.
+Production uses the existing editor without preview requests.
+
+The app graphs start one sheet sync collector in `:shared:feature-recordbook` on first foreground.
+The account feature publishes local agent list changes through `AgentChanges` in `:shared:core`.
+It does not start a second device poll. Backend alone decides if an agent is paired.
