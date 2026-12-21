@@ -242,7 +242,7 @@ class LinkEditorSheetTest {
         state.options.forEachIndexed { index, option ->
             val hint = state.hint(option) ?: return@forEachIndexed
             val row = rows[index]
-            listOfNotNull(hint.size, hint.count, hint.verdict, hint.coverage).forEach { label ->
+            listOfNotNull(hint.size, hint.count, hint.verdict, hint.coverage?.text).forEach { label ->
                 assertTrue(label.resolved() in row, row)
             }
             assertEquals(state.premoderation && option == state.selected, row.contains(review, ignoreCase = true))
@@ -268,8 +268,11 @@ class LinkEditorSheetTest {
         assertEquals(listOf("audience:null"), events)
         state = LinkEditorSamples.matchTimeout
         onNodeWithText(checkNotNull(state.sheetCaption).resolved()).performScrollTo().assertIsDisplayed()
-        onNodeWithText(checkNotNull(state.retryLabel).resolved()).performScrollTo().assertIsEnabled().performClick()
+        onNodeWithText(checkNotNull(state.matchActionLabel).resolved()).performScrollTo().assertIsEnabled().performClick()
         assertEquals(listOf("audience:null", "retry"), events)
+        state = state.copy(matches = emptyList(), visibility = LinkVisibility.PRIVATE, flowId = null, offerPreview = true)
+        onNodeWithText(checkNotNull(state.matchActionLabel).resolved()).performScrollTo().assertIsEnabled().performClick()
+        assertEquals(listOf("audience:null", "retry", "retry"), events)
         assertTrue(audienceRows().none { "%" in it })
         onNodeWithTag(LinkEditorSheetTestTags.SAVE).assertIsEnabled().assertIsDisplayed()
         assertNoTextOverflow()
@@ -446,7 +449,7 @@ class LinkEditorSheetTest {
                 onSave = { events += "save" },
                 onUseSuggestedAudience = { events += "suggest" },
                 onKeepAudience = { events += "keep" },
-                onRetryMatch = { events += "retry" },
+                onRequestMatch = { events += "retry" },
             ),
         )
     }

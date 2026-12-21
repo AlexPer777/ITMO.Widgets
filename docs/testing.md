@@ -229,6 +229,9 @@ scripts/ios/test.sh --cleanup                                  # delete this che
   else resets that answer, so `FirstRunUITests`, which asserts the dialog,
   sorts before `NotificationTapUITests`, which only answers it.
 - Window snapshots (`assertScreenAppearances`) draw with UIKit animations off.
+  At cold start the window snapshots and pager tests let the main loop run
+  for up to five seconds if the host scene has not connected yet. A missing
+  scene fails the test instead of crashing the host.
   The snapshot window is visible above the app without requesting keyboard
   focus for each appearance. The host app keeps its key window.
 - `WidgetSnapshotsTests` starts the pass sheet's shared model in the app's
@@ -254,9 +257,15 @@ scripts/ios/test.sh --cleanup                                  # delete this che
   inside `xcodebuild`, next to the compilation of the Swift packages, the
   runner froze until the job's time limit. The script phase then finds the
   framework up to date, and Gradle's output is in the log as it goes.
+  CI caps Xcode at two concurrent build operations. A clean build must
+  produce one simulator `.xctestrun` for the app, even in the PR compile check.
+  The embed phase in `iosApp/project.yml` can start another Gradle daemon,
+  so the script stops Gradle again after compilation, before simulator boot.
 - With `--ci` the script boots the simulator (`xcrun simctl bootstatus -b`)
   before `test-without-building`, so the first boot has its own lines in the
-  log. The tests' output also goes to
+  log. It runs the `.xctestrun` directly instead of reopening the project
+  and resolving Swift packages a second time during first boot. The same
+  target filters and execution time limits apply. The tests' output also goes to
   `iosApp/build/test-results/<label>.log`; when it has not grown for
   5 minutes, the script prints `test.sh: no test output for 5 minutes` with
   the load, the swap, the heaviest processes and a call graph of the host app

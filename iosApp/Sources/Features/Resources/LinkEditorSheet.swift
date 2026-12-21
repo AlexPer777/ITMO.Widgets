@@ -35,7 +35,7 @@ struct LinkEditorSheetView: View {
                 audience: { viewModel.onAudienceSelected(option: $0) },
                 useSuggested: { viewModel.useSuggestedAudience() },
                 keep: { viewModel.keepAudience() },
-                retryMatch: { viewModel.retryMatch() }
+                requestMatch: { viewModel.requestMatch() }
             )
             .navigationTitle(Text(verbatim: AppStrings.string(state.editing ? "links_editor_edit" : "links_editor_new")))
             .navigationBarTitleDisplayMode(.inline)
@@ -81,7 +81,7 @@ struct LinkEditorForm: View {
     var audience: (LinkAudienceOption) -> Void = { _ in }
     var useSuggested: () -> Void = {}
     var keep: () -> Void = {}
-    var retryMatch: () -> Void = {}
+    var requestMatch: () -> Void = {}
 
     var body: some View {
         Form {
@@ -139,7 +139,7 @@ struct LinkEditorForm: View {
                     focused = nil
                     keep()
                 },
-                retryMatch: retryMatch
+                requestMatch: requestMatch
             )
         }
         .itmoTint()
@@ -166,7 +166,7 @@ struct LinkEditorAudiences: View {
     let audience: (LinkAudienceOption) -> Void
     let useSuggested: () -> Void
     let keep: () -> Void
-    var retryMatch: () -> Void = {}
+    var requestMatch: () -> Void = {}
 
     var body: some View {
         let options = state.options
@@ -198,21 +198,23 @@ struct LinkEditorAudiences: View {
                 .accessibilityIdentifier("link_editor_audiences")
             }
         } header: {
-            if let caption = state.sheetCaption {
+            if state.sheetCaption != nil || state.matchActionLabel != nil {
                 VStack(alignment: .leading, spacing: ItmoSpacing.related) {
                     Text(verbatim: AppStrings.string("links_who_sees"))
                     adaptiveLine {
-                        HStack(spacing: ItmoSpacing.compact) {
-                            if state.checkingAudience {
-                                ProgressView().controlSize(.small).accessibilityHidden(true)
+                        if let caption = state.sheetCaption {
+                            HStack(spacing: ItmoSpacing.compact) {
+                                if state.checkingAudience {
+                                    ProgressView().controlSize(.small).accessibilityHidden(true)
+                                }
+                                Text(verbatim: caption.resolved)
+                                    .font(.itmo(.bodyMedium))
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            Text(verbatim: caption.resolved)
-                                .font(.itmo(.bodyMedium))
-                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let retry = state.retryLabel {
-                            Button(action: retryMatch) {
-                                Text(verbatim: retry.resolved)
+                        if let action = state.matchActionLabel {
+                            Button(action: requestMatch) {
+                                Text(verbatim: action.resolved)
                                     .font(.itmo(.labelLarge, emphasized: true))
                                     .frame(minHeight: ItmoMetrics.touchTarget)
                             }
@@ -243,10 +245,10 @@ struct LinkEditorAudiences: View {
                     adaptiveLine {
                         Text(verbatim: texts.title)
                             .font(.itmo(.bodyLarge, emphasized: hint?.suggested == true))
-                        if let hint, let coverage = hint.coverage {
-                            Text(verbatim: coverage.resolved)
+                        if let coverage = hint?.coverage {
+                            Text(verbatim: coverage.text.resolved)
                                 .font(.itmo(.bodyLarge, emphasized: true))
-                                .foregroundStyle(tone(hint.level).color)
+                                .foregroundStyle(coverageColor(coverage.band))
                         }
                         if let size = hint?.size {
                             Text(verbatim: size.resolved).font(.itmo(.bodyMedium)).foregroundStyle(.secondary)
@@ -320,6 +322,15 @@ struct LinkEditorAudiences: View {
                 .fixedSize(horizontal: true, vertical: false)
             VStack(alignment: .leading, spacing: ItmoSpacing.related, content: content)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func coverageColor(_ band: LinkCoverageBand) -> Color {
+        switch band {
+        case .veryHigh: ItmoColor.success
+        case .high: ItmoColor.success.mix(with: ItmoColor.warning, by: 0.45)
+        case .moderate: ItmoColor.warning
+        case .low: ItmoColor.error
         }
     }
 

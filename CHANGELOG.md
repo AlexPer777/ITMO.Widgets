@@ -13,10 +13,14 @@ publication or deployment.
   A slow first presentation could otherwise leave a control missing in the image.
 - On iOS, the QR widget integration test starts the pass model without presenting an extra window.
   The separate UI tests still exercise the sheet. Snapshot windows no longer request keyboard focus.
-- On dev, the Android and iOS [link editor](docs/features/resources.md#audience-preview)
+- The iOS CI job limits Xcode build concurrency, stops the embed phase's Gradle daemon before
+  booting the simulator and runs the built test plan without resolving Swift packages again.
+- On Android and iOS the [link editor](docs/features/resources.md#audience-preview)
   shows the share of each group found in a spreadsheet. The comparison runs in the
-  background, explains missing results and survives switching to only me and back.
-  A private draft never starts a check. Only saving submits the link.
+  background when you enter a sheet, even with only me selected. Changing who sees
+  the link never restarts it. A passive clipboard prefill or a reopened private
+  link can be compared on request. Only saving submits the link.
+  Percentages run from red to green by coverage, independently of the suggestion.
 - Choosing who can see a link dismisses the keyboard on Android and iOS so there is room
   for the group list and its suggestions.
 - With a paired ITMO.Widgets agent, Android and iOS sync the selected sheet and calculation automatically.

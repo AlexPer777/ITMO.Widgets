@@ -36,10 +36,15 @@ enum class LinkFieldError {
     TITLE_TOO_LONG,
 }
 
+/** The displayed share of the audience, independent of the sheet's fit and the suggested visibility. */
+data class LinkCoverage(val text: UiText, val band: LinkCoverageBand)
+
+enum class LinkCoverageBand { LOW, MODERATE, HIGH, VERY_HIGH }
+
 data class LinkAudienceHint(
     val size: UiText?,
     val count: UiText?,
-    val coverage: UiText?,
+    val coverage: LinkCoverage?,
     val verdict: UiText?,
     val level: LinkFit,
     val suggested: Boolean,
@@ -65,6 +70,8 @@ data class LinkEditorUiState(
     val matches: List<AudienceMatch> = emptyList(),
     val keptAudience: Boolean = false,
     val checkingAudience: Boolean = false,
+    /** A passive prefill stays local until the user asks for a comparison or picks an audience. */
+    val offerPreview: Boolean = false,
 ) {
     val canSave: Boolean get() = url.isNotBlank() && category != null && !saving
     val selected: LinkAudienceOption get() = options.firstOrNull { it.visibility == visibility && it.flowId == flowId }
@@ -73,9 +80,10 @@ data class LinkEditorUiState(
     private val issue: LinkMatchIssue?
         get() = if (matches.any { it.matched != null }) null else matches.firstNotNullOfOrNull { it.issue }
 
-    val retryLabel: UiText?
+    val matchActionLabel: UiText?
         get() {
-            if (saving || checkingAudience || visibility == LinkVisibility.PRIVATE) return null
+            if (saving || checkingAudience) return null
+            if (offerPreview) return UiText.Res(ResourcesStrings.links_match_compare)
             return when (issue) {
                 LinkMatchIssue.TIMEOUT, LinkMatchIssue.UNAVAILABLE -> UiText.Res(ResourcesStrings.links_match_retry)
                 else -> null
@@ -111,7 +119,13 @@ data class LinkEditorUiState(
                 percent == 100L && found < total -> ">99%"
                 else -> "$percent%"
             }
-            option.estimate(UiText.Dynamic(text))
+            val band = when {
+                percent >= 90 -> LinkCoverageBand.VERY_HIGH
+                percent >= 70 -> LinkCoverageBand.HIGH
+                percent >= 40 -> LinkCoverageBand.MODERATE
+                else -> LinkCoverageBand.LOW
+            }
+            LinkCoverage(option.estimate(UiText.Dynamic(text)), band)
         } else null
         val size = total?.takeIf { count == null }?.let { option.estimate(peopleText(it)) }
         val verdict = when (result.level) {
