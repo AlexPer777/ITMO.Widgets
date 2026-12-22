@@ -118,14 +118,7 @@ private struct DayTimeline: View {
                         .frame(width: Layout.axisWidth - 6, alignment: .leading)
                         .offset(y: axis.y(hour * 60) - 6)
                 }
-                ForEach(Array(day.gaps.enumerated()), id: \.offset) { _, gap in
-                    let top = axis.y(gap.startMinute), bottom = axis.y(gap.endMinute)
-                    if bottom - top >= Layout.gapPill * unit * scale {
-                        WidgetPill(text: String(localized: .widgetDayWindow(WidgetText.duration(minutes: gap.endMinute - gap.startMinute))))
-                            .frame(width: lessonsWidth)
-                            .offset(x: Layout.axisWidth, y: (top + bottom) / 2 - Layout.gapPill * unit * scale / 2)
-                    }
-                }
+                gapPills(axis: axis, lessonsWidth: lessonsWidth)
                 // The line runs under the blocks; the current block draws its part up to its text. Outside full colour
                 // the blocks are washes that would show it through the text, so it stops at a lesson's edge there.
                 if let now = day.now {
@@ -135,14 +128,7 @@ private struct DayTimeline: View {
                         .frame(width: colors.fullColor || !underLesson ? lessonsWidth + 2 : 2, height: 1.5)
                         .offset(x: Layout.axisWidth - 2, y: axis.y(now) - 0.75)
                 }
-                ForEach(Array(day.lessons.enumerated()), id: \.offset) { _, lesson in
-                    let top = axis.y(lesson.startMinute), bottom = axis.y(lesson.endMinute)
-                    Link(destination: WidgetRoute.lesson(lesson)) {
-                        DayBlock(lesson: lesson, now: day.now, axis: axis, height: max(bottom - top - Layout.blockGap, 1))
-                    }
-                    .frame(width: lessonsWidth, height: max(bottom - top - Layout.blockGap, 1))
-                    .offset(x: Layout.axisWidth, y: top)
-                }
+                lessonBlocks(axis: axis, lessonsWidth: lessonsWidth)
                 if let now = day.now {
                     Text(verbatim: WidgetText.clock(minute: now))
                         .widgetFont(10, weight: .bold, monospacedDigits: true)
@@ -157,6 +143,30 @@ private struct DayTimeline: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
         .finiteLayout()
+    }
+
+    private func gapPills(axis: DayAxis, lessonsWidth: CGFloat) -> some View {
+        let pillHeight: CGFloat = Layout.gapPill * unit * scale
+        return ForEach(Array(day.gaps.enumerated()), id: \.offset) { _, gap in
+            let top = axis.y(gap.startMinute), bottom = axis.y(gap.endMinute)
+            if bottom - top >= pillHeight {
+                WidgetPill(text: String(localized: .widgetDayWindow(WidgetText.duration(minutes: gap.endMinute - gap.startMinute))))
+                    .frame(width: lessonsWidth)
+                    .offset(x: Layout.axisWidth, y: (top + bottom) / 2 - pillHeight / 2)
+            }
+        }
+    }
+
+    private func lessonBlocks(axis: DayAxis, lessonsWidth: CGFloat) -> some View {
+        ForEach(Array(day.lessons.enumerated()), id: \.offset) { _, lesson in
+            let top = axis.y(lesson.startMinute), bottom = axis.y(lesson.endMinute)
+            let height = max(bottom - top - Layout.blockGap, 1)
+            Link(destination: WidgetRoute.lesson(lesson)) {
+                DayBlock(lesson: lesson, now: day.now, axis: axis, height: height)
+            }
+            .frame(width: lessonsWidth, height: height)
+            .offset(x: Layout.axisWidth, y: top)
+        }
     }
 
     /// The full hours inside the axis, without the one under the now chip.
