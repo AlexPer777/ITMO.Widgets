@@ -1,0 +1,126 @@
+name: retry-dist
+
+on:
+  workflow_run:
+    workflows: [dist]
+    types: [completed]
+  # Check a previous dist run, including one that predates this workflow.
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Numeric dist run ID from the Actions URL
+        type: string
+        required: true
+      dry_run:
+        description: Check eligibility without rerunning the job
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-dist-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: >-
+      github.repository == 'AlexPer777/ITMO.Widgets' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.run_attempt == 1))
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      # No checkout or artifact downloads in this privileged workflow.
+      - name: Retry only an unassigned IPA job
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json
+          import os
+          import subprocess
+          import time
+          from pathlib import Path
+          from urllib.parse import urlencode
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+          repo = os.environ["GITHUB_REPOSITORY"]
+          source = event.get("workflow_run")
+          run_id = int(source["id"] if source else event["inputs"]["run_id"])
+          dry_run = not source and event["inputs"].get("dry_run", "true") != "false"
+          delays = (60, 300, 900)  # Original attempt plus at most three retries.
+          error = "The job was not acquired by Runner of type hosted even after multiple attempts"
+
+          def api(path, method="GET"):
+              result = subprocess.run(
+                  ["gh", "api", "--method", method, f"repos/{repo}/{path}"],
+                  check=True, stdout=subprocess.PIPE, timeout=45,
+              )
+              if method == "GET":
+                  return json.loads(result.stdout)
+
+          def stop(reason):
+              print(reason)
+              raise SystemExit(0)
+
+          def eligible(run):
+              if (run["path"] != ".github/workflows/dist.yml" or run["event"] != "workflow_dispatch"
+                      or run["head_repository"]["full_name"] != repo or run["conclusion"] != "failure"):
+                  stop("Not a failed manual dist run in this repository.")
+              query = urlencode({"branch": run["head_branch"], "per_page": 1})
+              latest = api(f"actions/workflows/dist.yml/runs?{query}")["workflow_runs"]
+              if not latest or latest[0]["id"] != run_id or latest[0]["run_attempt"] != run["run_attempt"]:
+                  stop("A newer dist run or attempt superseded this one.")
+              jobs = api(f"actions/runs/{run_id}/attempts/{run['run_attempt']}/jobs")["jobs"]
+              ipa = [j for j in jobs if j["name"] == "ipa"]
+              if len(ipa) != 1:
+                  stop("No unique IPA job.")
+              job = ipa[0]
+              if (job["labels"] != ["xcode-27"] or job["conclusion"] not in ("cancelled", "failure")
+                      or job["runner_id"] or job["runner_name"] or job["steps"] != []):
+                  stop("IPA was skipped, acquired a runner or started executing.")
+              notes = api(f"check-runs/{job['id']}/annotations")
+              if not any(n["message"].strip() == error for n in notes):
+                  stop("No confirmed hosted runner allocation failure.")
+              return job["id"]
+
+          run = api(f"actions/runs/{run_id}")
+          attempt = source["run_attempt"] if source else run["run_attempt"]
+          print(f"Checking {run['html_url']} (attempt {attempt})", flush=True)
+          # Watch our own retries instead of depending on recursive workflow_run events.
+          while 1 <= attempt <= len(delays):
+              if run["run_attempt"] != attempt or run["status"] != "completed":
+                  stop("Another attempt is already underway or has finished.")
+              job_id = eligible(run)
+              if dry_run:
+                  stop(f"Dry run: IPA job {job_id} qualifies for retry.")
+              delay = delays[attempt - 1]
+              print(f"Retrying IPA job {job_id} in {delay}s.", flush=True)
+              time.sleep(delay)
+              current = api(f"actions/runs/{run_id}")
+              if current["run_attempt"] != attempt or eligible(current) != job_id:
+                  stop("The target changed during backoff.")
+              api(f"actions/jobs/{job_id}/rerun", "POST")
+              attempt += 1
+              print(f"Requested dist attempt {attempt}.", flush=True)
+              if attempt > len(delays):
+                  stop("Retry limit reached. See dist for the final result.")
+
+              # Unassigned jobs normally expire after 15 min. Never cancel a slow or running build.
+              for _ in range(40):
+                  time.sleep(30)
+                  run = api(f"actions/runs/{run_id}")
+                  if run["run_attempt"] < attempt:
+                      continue
+                  if run["status"] == "completed":
+                      break
+                  jobs = api(f"actions/runs/{run_id}/attempts/{attempt}/jobs")["jobs"]
+                  if any(j["name"] == "ipa" and (j["runner_id"] or j["steps"]) for j in jobs):
+                      stop("IPA acquired a runner. See dist for build results.")
+              else:
+                  stop("Stopped watching after 20 minutes. The dist run is unchanged.")
