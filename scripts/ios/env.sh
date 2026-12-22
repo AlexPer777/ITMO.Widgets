@@ -11,8 +11,8 @@
 # - JAVA_HOME = JDK 21 and ANDROID_HOME on macOS; PATH gains Homebrew for XcodeGen.
 # - MyItmoApi comes from Maven Central; set MYITMOAPI_DIR to a my-itmo-api checkout to build against it instead.
 
-: "${ITMO_XCODE_VERSION:=27.0}"
-: "${ITMO_XCODE_BUILD:=27A266a}"
+: "${ITMO_XCODE_VERSION:=26.6}"
+: "${ITMO_XCODE_BUILD:=17F113}"
 : "${ITMO_DEVELOPER_DIR:=/Applications/Xcode.app/Contents/Developer}"
 : "${ITMO_XCODEGEN_VERSION:=2.46.0}"
 : "${ITMO_SIM_DEVICE_TYPE:=com.apple.CoreSimulator.SimDeviceType.iPhone-17}"
