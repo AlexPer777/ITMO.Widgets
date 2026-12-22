@@ -36,6 +36,9 @@ enum class LinkFieldError {
     TITLE_TOO_LONG,
 }
 
+/** From this share on, nearly the whole group is in the sheet. */
+private const val NEARLY_ALL_PERCENT = 90
+
 /** The displayed share of the audience, independent of the sheet's fit and the suggested visibility. */
 data class LinkCoverage(val text: UiText, val band: LinkCoverageBand)
 
@@ -66,24 +69,26 @@ data class LinkEditorUiState(
     val urlError: LinkFieldError? = null,
     val titleError: LinkFieldError? = null,
     val saving: Boolean = false,
+    val deleting: Boolean = false,
     val editing: Boolean = false,
     val matches: List<AudienceMatch> = emptyList(),
     val keptAudience: Boolean = false,
     val checkingAudience: Boolean = false,
-    /** A passive prefill stays local until the user asks for a comparison or picks an audience. */
-    val offerPreview: Boolean = false,
 ) {
-    val canSave: Boolean get() = url.isNotBlank() && category != null && !saving
+    /** The link is on its way to the server or out of it; nothing else starts. */
+    val busy: Boolean get() = saving || deleting
+    val canSave: Boolean get() = url.isNotBlank() && category != null && !busy
     val selected: LinkAudienceOption get() = options.firstOrNull { it.visibility == visibility && it.flowId == flowId }
         ?: LinkAudienceOption.Private
 
+    /** Why nothing was compared; a flow says it better than everybody, whose estimate may only lack students. */
     private val issue: LinkMatchIssue?
-        get() = if (matches.any { it.matched != null }) null else matches.firstNotNullOfOrNull { it.issue }
+        get() = if (matches.any { it.matched != null }) null
+        else matches.sortedBy { it.flowId == null }.firstNotNullOfOrNull { it.issue }
 
     val matchActionLabel: UiText?
         get() {
-            if (saving || checkingAudience) return null
-            if (offerPreview) return UiText.Res(ResourcesStrings.links_match_compare)
+            if (busy || checkingAudience) return null
             return when (issue) {
                 LinkMatchIssue.TIMEOUT, LinkMatchIssue.UNAVAILABLE -> UiText.Res(ResourcesStrings.links_match_retry)
                 else -> null
@@ -112,15 +117,15 @@ data class LinkEditorUiState(
                 else ResourcesStrings.links_match_counts
             UiText.Res(key, listOf(found, total))
         } else null
-        val coverage = if (found != null && total != null) {
-            val percent = (found * 100L + total / 2) / total
+        val percent = if (found != null && total != null) (found * 100L + total / 2) / total else null
+        val coverage = if (percent != null && found != null && total != null) {
             val text = when {
                 percent == 0L && found > 0 -> "<1%"
                 percent == 100L && found < total -> ">99%"
                 else -> "$percent%"
             }
             val band = when {
-                percent >= 90 -> LinkCoverageBand.VERY_HIGH
+                percent >= NEARLY_ALL_PERCENT -> LinkCoverageBand.VERY_HIGH
                 percent >= 70 -> LinkCoverageBand.HIGH
                 percent >= 40 -> LinkCoverageBand.MODERATE
                 else -> LinkCoverageBand.LOW
@@ -130,12 +135,19 @@ data class LinkEditorUiState(
         val size = total?.takeIf { count == null }?.let { option.estimate(peopleText(it)) }
         val verdict = when (result.level) {
             LinkFit.STRONG -> ResourcesStrings.links_match_strong
-            LinkFit.PARTIAL -> if (found != null && found == total && (result.sheetPeople ?: 0) > found) {
+            // Nearly the whole group is in the sheet: only the other people in it keep the match from a full one.
+            LinkFit.PARTIAL -> if (percent != null && percent >= NEARLY_ALL_PERCENT &&
+                (result.sheetPeople ?: 0) > (found ?: 0)) {
                 ResourcesStrings.links_match_wider
             } else ResourcesStrings.links_match_partial
             LinkFit.MISMATCH -> ResourcesStrings.links_match_mismatch
             LinkFit.UNKNOWN -> null
-        }?.let { UiText.Res(it) } ?: result.issue?.takeIf { issue == null }?.explanation()
+        }?.let { UiText.Res(it) } ?: result.issue?.takeIf { issue == null }?.let {
+            // The flows are known from ISU, the rest of the subject only from the students of ITMO.Widgets.
+            if (option == LinkAudienceOption.All && it == LinkMatchIssue.NO_AUDIENCE) {
+                UiText.Res(ResourcesStrings.links_match_all_unknown)
+            } else it.explanation()
+        }
         if (size == null && count == null && verdict == null) return null
         return LinkAudienceHint(size, count, coverage, verdict, result.level, result.suggested)
     }

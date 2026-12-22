@@ -250,7 +250,7 @@ user's data), what it shows, `Добавить` (Android pins it through the lau
 a widget from the app: it shows `Как добавить` and, below the cards, the Lock
 Screen widgets and the `Пропуск` Control. A format's settings open in a sheet
 with its preview; a change applies at once to every placed widget of the
-format. `Пара`, `Расписание на день`, `Карточки` and `Спорт` carry a `Бета` pill
+format. `Пара`, `Расписание на день`, `Карточки` and `Спорт` carry a `бета` pill
 (`WidgetCard.beta`). Below the cards: `Виджеты в цвет темы`.
 
 | Format | Settings | Defaults |
@@ -485,3 +485,6 @@ scores, sport lesson templates, development-service diagnostics,
 read-only probe of the BARS cookie renewal that only writes its outcome to
 logcat. These controls never appear in release builds and never change release
 behavior.
+
+The [coach booking check](features/debug.md#one-day-coach-booking-check)
+is a debug preview, not a setting or a live action.

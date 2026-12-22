@@ -111,27 +111,41 @@ The work of the release is the
 [2.4 milestone](https://github.com/alllexey-dev/ITMO.Widgets/milestone/1) of the
 tracker; what is already merged is in `CHANGELOG.md` under `Unreleased`.
 
-- Room and seat booking on the campus map (#597): booking a room from its
-  sheet, the list of own bookings, their rows in the schedule, the seats of the
-  quiet coworking, friends as co-bookers.
+- Room booking on the campus map (#597): book from a room's sheet, invite
+  friends as co-bookers (#706), and see bookings in the list and schedule.
 - Requests and certificates (#592): the list, the request sheet, a bell event,
-  a native form for every template of My ITMO's catalog (files, repeatable
-  blocks, searched dictionaries, #781), cancelling; only the separate v2 forms
-  open my.itmo.ru.
+  native forms with files, repeatable blocks and searched dictionaries (#781),
+  cancelling. Enrollment changes (#871) and v2 forms open my.itmo.ru.
 - iOS: the QR widget works like the Android one (#715).
 - Foldables: adaptive layout on Android and a check on iOS (#721).
 - Subject links: matching a sheet against the flow's members, the audience and
   the fit when choosing the scope (#695).
-- Coach reviews: a tls-attest pilot that verifies a past booking (#696).
+- Self-hosted agent: publish the first stable release, 1.0.0, alongside the
+  2.4 app ([#851](https://github.com/alllexey-dev/ITMO.Widgets/issues/851)).
+  Optional background checks cover the schedule, grades, connected sheets
+  and the QR pass (#790, #791).
+- Coach reviews: test whether a past booking can be verified (#696).
+  The pilot does not change the review badge.
 - Session: the next exam and consultation in the record book and on the
   subject page (#590).
 - Scholarship: payments in Профиль and a bell event (#591).
 - Birthdays: a new account shares its birthday with friends by default (#736).
-- iOS: the notification filtering entitlement and the push switches (#739).
-- Backend: the port to Go (#757 to #760) and several hosts with automatic
-  failover (#761).
+- iOS: keep the push switches off until Apple grants notification filtering
+  and it works on a signed app (#739).
+- Backend: the port to Go (#757 to #760).
 - For developers: fewer screenshot baselines (#744), the nightly and iOS test
   flakes (#737, #588), fresh baseline and startup profiles (#738).
+
+## Separate projects
+
+Neither project blocks the 2.4 app.
+
+- [Backend HA](https://github.com/alllexey-dev/ITMO.Widgets/milestone/2)
+  tracks the multi-host deployment and failover (#761). The
+  [entry selector](../architecture.md#backend-entry-selection-not-enabled)
+  is not connected to the app transport.
+- [Campus maps](https://github.com/alllexey-dev/ITMO.Widgets/issues/814)
+  includes the editor and seat positions in room 1302 (#705).
 
 ## Backlog
 

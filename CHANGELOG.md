@@ -6,6 +6,20 @@ publication or deployment.
 
 ## Unreleased
 
+- Android design clean-up after a pass over every screen: sheet titles sit on the line of the close button, sheets share
+  16 dp sides, two buttons in a row are equal halves, the chosen filter chip is in the app's accent everywhere, neutral
+  tiles, avatars and pills stay visible on a sheet's cards, quiet text on a coloured card is readable, sections have one
+  kind of heading. Screens that opened with a spinner show the skeleton; empty and failed states have their icon.
+  An action that deletes, signs out or cancels is red, and so is its confirmation; at the foot of a form the main button
+  is the last one. A request's sheet is titled with the request's name.
+  The warning of `Устройства` in Профиль has the warning colour, `Принять` is the filled button in people search too,
+  payout amounts are as strong as in `Оплата обучения`, and past years of `Стипендия` no longer repeat each month above
+  its only payout ([docs](docs/design.md)).
+- On Android and iOS: a withdrawn request's pill is neutral, not green; the app's own statuses are lower-case (`оплачен`,
+  `на проверке`, `бета`); one-sentence hints have no full stop; the site is `My ITMO` in the booking texts too. On iOS
+  the icons of the `Сервер ITMO.Widgets` settings are on neutral tiles, as in the other settings.
+- Added an isolated [Android debug screen](docs/features/debug.md#one-day-coach-booking-check)
+  to test consent and outcomes for a single coach booking. It is not connected to a live calendar.
 - Профиль and Заявки и справки exclude rejected requests listed as `Обработана` from the count in work.
   The list keeps the original label and marks refusals in red, including comments with a comma or dash after
   `Заявка отклонена`. The sheet names a confirmed refusal in the heading, even without an office comment.
@@ -18,9 +32,15 @@ publication or deployment.
 - On Android and iOS the [link editor](docs/features/resources.md#audience-preview)
   shows the share of each group found in a spreadsheet. The comparison runs in the
   background when you enter a sheet, even with only me selected. Changing who sees
-  the link never restarts it. A passive clipboard prefill or a reopened private
-  link can be compared on request. Only saving submits the link.
+  the link never restarts it. It starts as soon as the form holds a sheet, also for
+  a prefilled clipboard link or a reopened one. Only saving submits the link. `Все потоки предмета`
+  is an estimate over the students of other flows who use ITMO.Widgets (`Из других потоков: N из M`),
+  and has no percentage when too few of them are known. A flow that is nearly whole in a wider sheet says
+  `Есть и другие студенты` instead of `Частично`, and a missing roster says that it did not come from ISU.
   Percentages run from red to green by coverage, independently of the suggestion.
+- `Удалить` for an own link is also in the link editor on Android and iOS, not only in the long-press menu.
+- The subject page keeps its teachers after the last lesson of the semester: they come from the whole half-year
+  of the own schedule, not only from the lessons ahead ([docs](docs/features/subject-page.md#teachers)).
 - Choosing who can see a link dismisses the keyboard on Android and iOS so there is room
   for the group list and its suggestions.
 - With a paired ITMO.Widgets agent, Android and iOS sync the selected sheet and calculation automatically.
@@ -34,8 +54,9 @@ publication or deployment.
 - Pairing and Devices now understand optional agent checks. Existing connections keep their permissions.
   The shared client mirrors the private sheet settings, link audience preview, agent check and sport
   refusal messages, and the disabled session delivery pilot. No sign-in or credentials are sent by this change.
-- The [agent renewal pilot](docs/features/connections.md#delivery-recovery) now handles lost replies
-  and cancellation racing an acknowledgement in shared tests. The apps still renew by QR.
+- The [agent renewal pilot](docs/features/connections.md#delivery-recovery) now signs, seals and
+  publishes a test offer. A restarted phone can check for a lost reply and resume the same request.
+  Normal QR messages are unchanged and the apps still renew by QR.
 - Disconnecting a client ends the login that was current at revocation, not a stale one from the screen.
   A missing ITMO.ID listing alone no longer counts as confirmation of logout.
 
@@ -86,11 +107,11 @@ publication or deployment.
   stay legible under their update time. Empty days use compact rows in the schedule and a single empty state on
   Today. Profile, messages, contacts and update notes have clearer headings and fewer icon tiles. Subject tabs,
   friend actions and dialog buttons adapt to narrow screens and larger fonts.
-- Every request of My ITMO's catalog is filed in the app on Android and iOS, not only the simple certificates:
+- Native request forms on Android and iOS now go beyond the simple certificates:
   file fields (a document or a photo, uploaded at once, with progress, retry, replace and remove, up to 25 MB),
   repeatable blocks with their own errors, dictionaries searched as one types, several options, and the template's
-  own samples to download. Status requests (leave, expulsion, transfer) are native too, and their confirmation
-  leads with the full name. The separate v2 forms join the catalog by category and open my.itmo.ru. A request's
+  own samples to download. Academic leave, expulsion, transfers and reinstatement open only on my.itmo.ru,
+  including from search or a restored form. The separate v2 forms also open on the website. A request's
   sheet opens an attached file and shows entered blocks. The upload, the blocks and the two downloads follow
   the site's code and were not yet sent live ([docs](docs/features/requests.md#files)).
 - `Новая заявка` on Android and iOS is readable with My ITMO's long catalog: `Поиск заявки` on top finds a request
@@ -98,6 +119,8 @@ publication or deployment.
   without a query the screen opens with every category folded, `Заказ документов` first, each header showing how
   many requests it has and unfolding its category in place. Long names take at most three lines
   ([docs](docs/features/requests.md#new-request)).
+- Room booking on Android and iOS: choose friends as co-bookers and check their names before sending.
+  Only My ITMO receives the booking. The participant count stays as entered (#706).
 - Campus map on Android and iOS: `Забронировать` and the booking form for every room MyITMO lets the student book,
   the classrooms of `Общий аудиторный фонд` and `Аудиторный фонд факультетов`, the conference and assembly halls as
   well as the coworkings, so no room sends the student to my.itmo.ru any more; the days, the competing requests and

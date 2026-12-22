@@ -16,7 +16,7 @@ and keep their numbers.
 - [0008 Subject links: schedule-flow audiences, premoderation only for everybody](https://github.com/alllexey-dev/itmo-widgets-backend/blob/dev/docs/decisions/0008-community-moderation.md) - Backend
 - [0009 One person profile, direct My ITMO identity and copied reviews](0009-person-profile.md) - amended by 0039
 - [0010 Own teacher reviews verified through ISU flows](https://github.com/alllexey-dev/itmo-widgets-backend/blob/dev/docs/decisions/0010-review-verification.md) - Backend
-- [0011 AI summaries of teacher reviews through Gemini behind a proxy](https://github.com/alllexey-dev/itmo-widgets-backend/blob/dev/docs/decisions/0011-ai-review-summaries.md) - Backend
+- [0011 AI summaries of teacher reviews](https://github.com/alllexey-dev/itmo-widgets-backend/blob/dev/docs/decisions/0011-ai-review-summaries.md) - Backend
 - [0012 BARS is renewed in the background by replaying ITMO.ID with cookies](0012-bars-background-renewal.md) - accepted
 - [0013 Schedule changes are detected on the device](0013-schedule-changes-on-device.md) - accepted
 - [0014 Own totals from public Google Sheets are read on the device](0014-sheet-scores-on-device.md) - amended by 0032, 0038 and [0050: sync a verified sheet choice](0050-sheet-connections.md)
@@ -52,3 +52,4 @@ and keep their numbers.
 - [0044 The ITMO browser's own page scripts](0044-browser-page-scripts.md) - accepted
 - [0045 Adaptive layout: window size classes in the shell, the rail on an expanded window](0045-adaptive-layout.md) - accepted
 - [0048 New accounts start with the birthday visible to friends](0048-birthday-default.md) - accepted
+- [0052 Web services on one origin, access granted in the cabinet](0052-web-services-one-origin.md) - accepted
