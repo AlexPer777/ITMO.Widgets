@@ -51,8 +51,8 @@ android {
 
     defaultConfig {
         applicationId = "dev.alllexey.itmowidgets"
-        versionCode = 20309
-        versionName = "2.3.9"
+        versionCode = 20401
+        versionName = "2.4.1"
         resValue("string", "app_version", versionName!!)
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
         buildConfigField("String", "BUILD_SOURCE", "\"$buildSource\"")
@@ -194,6 +194,7 @@ dependencies {
     implementation(project(":shared:feature-finances"))
     implementation(project(":shared:feature-booking"))
     implementation(project(":shared:feature-requests"))
+    implementation(project(":shared:feature-recap"))
     implementation(project(":shared:feature-account"))
     // @Preview of the Compose screens that stay in :app (debug tools); DebugToolsScreenshotTest renders them.
     implementation(libs.compose.ui.tooling.preview)
