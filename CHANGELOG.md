@@ -4,6 +4,20 @@ Reference documents in `docs/` describe the current state; this file records
 what changed and when. Unreleased entries describe local development, not a
 publication or deployment.
 
+## Unreleased
+
+- iOS: BARS no longer asks to sign in again after the app was restarted. ITMO.ID's sign-in without `Запомнить меня`, or
+  through VK ID or Yandex, was forgotten with the app's process, and the next BARS renewal, 30 minutes later, lost the
+  session. The app now restores it from the Keychain, for the sites of `Сервисы ИТМО` too. Whoever already lost the
+  session signs in once more.
+- Android: `Год в ИТМО` opens on web views without profiles, such as the one of Huawei phones (Chromium 114), instead
+  of asking to update `Android System WebView`.
+- An engine too old for `Год в ИТМО` gets `Обновите приложение «Android System WebView»` and no longer
+  `Не удалось загрузить`.
+- A slow or missing network during the BARS renewal shows `БАРС: не удалось загрузить` with `Повторить` in
+  Зачётка, no longer `БАРС: сессия истекла`. `Повторить` in the BARS sign-in keeps the ITMO.ID sign-in after a network
+  error and clears it only after a refused one, such as another account.
+
 ## 2.4.2 — 2026-12-26
 
 - A room keeps its letter and its whole part everywhere: `1122а`, `1120б/3`, `1220/12`, `1215-1`. The widgets, Сегодня,
