@@ -6,6 +6,10 @@ publication or deployment.
 
 ## Unreleased
 
+- Sport: `Запись` shows the lessons after the published two weeks only when the server expects them, and none after the
+  end of the sport term. The app used to copy every lesson two weeks ahead, so in late December it offered lessons that
+  never came. Lessons for passing the standards are predicted too. Without the services only published lessons are
+  shown ([docs](docs/features/sport.md#offer-policy)).
 - Android: `Цвет` in `Оформление` shows three colours in a row on every phone. On screens such as 1080 px at 420 dpi the
   third one did not fit by a pixel and the colours stood in two columns with an empty third.
 - README: the app as it is in 2.4, with whole phones in their real proportions, a home screen with widgets, the route to a
@@ -24,6 +28,8 @@ publication or deployment.
 - A slow or missing network during the BARS renewal shows `БАРС: не удалось загрузить` with `Повторить` in
   Зачётка, no longer `БАРС: сессия истекла`. `Повторить` in the BARS sign-in keeps the ITMO.ID sign-in after a network
   error and clears it only after a refused one, such as another account.
+- The bell preserves the original capitalization of BARS checkpoint names on Android and iOS. For example,
+  `ДОМАШНЕЕ ЗАДАНИЕ` no longer appears as `дОМАШНЕЕ ЗАДАНИЕ`.
 
 ## 2.4.2 — 2026-12-26
 
